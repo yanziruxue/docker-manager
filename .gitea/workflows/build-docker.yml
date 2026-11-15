@@ -4,38 +4,70 @@ name: build-docker-image
 # Docker 镜像构建工作流（Gitea Actions）
 #
 # 触发规则（2026-11-14 起：仅手动触发，不随 tag 自动构建）：
-#   - 手动触发 workflow_dispatch  → target 可选 gitea（默认）/ ghcr；
-#                                   可用 version 输入手动指定镜像版本号，留空 = 取 package.json
+#   - 手动触发 workflow_dispatch → target 可选：
+#       gitea          推自建 Gitea 容器镜像库（默认，用仓库 Secret）
+#       github         推 GitHub 容器镜像库 ghcr.io
+#       aliyun         推阿里云 ACR 个人版（仅版本号变化时）
+#       aliyun-github  一次同时推 ACR + ghcr.io
+#   - github / aliyun / aliyun-github 必须在「运行工作流」页面临时填写
+#     用户名 + 密码 / token，缺凭据直接失败，不允许误推（2026-11-15 用户拍板）。
+#   - version 输入可手动指定镜像版本号，留空 = 取 package.json。
 #   - 打 tag 推送不再自动触发镜像构建（v1.53.0 起移除 push tags 触发器，
-#     SEA 二进制发布仍走 build.yml 的 tag 自动构建，互不影响）
+#     SEA 二进制发布仍走 build.yml 的 tag 自动构建，互不影响）。
 #
 # 前置硬条件：Gitea Actions runner 必须已安装 Docker 守护进程
 #   （docker build 需要；若 runner 无 docker，须改用 docker:dind 服务容器 privileged）。
 #
-# 所需仓库秘密（Gitea 后台 Settings → Actions → Secrets）：
-#   - DOCKER_USER / DOCKER_TOKEN （推 Gitea 镜像库；token 须含 包写(packages:write) 权限。
-#                                  注：GITEA_/GITHUB_ 前缀为 Actions 自动注入 token 的保留名，
-#                                  自建 Secret 禁用该前缀，故用 DOCKER_ 前缀）
-#   - GHCR_PAT                  （推 ghcr.io 的登录凭证：GitHub **classic** PAT，
-#                                  勾选 write:packages + read:packages；
-#                                  生成入口 GitHub → Settings → Developer settings →
-#                                  Personal access tokens (classic) → Generate new token）
-#   - GHCR_USER                 （可选：ghcr 登录用户名，默认 yanzirue）
+# 仓库 Secret（仅 gitea 目标需要，Gitea 后台 Settings → Actions → Secrets）：
+#   - DOCKER_USER / DOCKER_TOKEN （token 须含 包写(packages:write) 权限。
+#     注：GITEA_/GITHUB_ 前缀为 Actions 自动注入 token 的保留名，自建 Secret 禁用该前缀）
+#
+# 运行时输入凭据（不落 Secret、不入库，但会留在本次 run 的元数据里，建议用受限 token）：
+#   - acr_username    阿里云账号全名（如 柳颜紫如雪）
+#   - acr_password    阿里云 ACR 控制台单独设置的「Registry 登录密码」，非账号密码
+#   - github_username GitHub 用户名（如 yanzirue）
+#   - github_token    GitHub **classic** PAT，需 write:packages + read:packages
+#
+# ACR 仓库须先在控制台建好：命名空间 yanziruxue / 仓库 dockermanagement-yanzi。
+# 版本门控：ACR 中已存在同版本 tag ⇒ 判定「版本号未变化」⇒ 跳过推送，
+#           只有新版本号才执行 login → tag → push（含 :latest）。
 # ============================================================
 
 on:
   workflow_dispatch:
     inputs:
       target:
-        description: "推送目标镜像库（仅手动触发时生效）"
+        description: "推送目标：gitea / github(ghcr.io) / aliyun / aliyun-github（一次推两处）"
         required: true
         type: choice
         options:
           - gitea
-          - ghcr
+          - github
+          - aliyun
+          - aliyun-github
         default: gitea
       version:
-        description: "镜像版本号（如 v1.52.1；留空 = 取 package.json 版本）"
+        description: "镜像版本号（如 v1.53.8；留空 = 取 package.json）；ACR 仅在该版本号未存在时推送"
+        required: false
+        type: string
+        default: ""
+      acr_username:
+        description: "阿里云 ACR 用户名（选 aliyun / aliyun-github 时必填，如 柳颜紫如雪）"
+        required: false
+        type: string
+        default: ""
+      acr_password:
+        description: "阿里云 ACR Registry 登录密码（选 aliyun / aliyun-github 时必填）"
+        required: false
+        type: string
+        default: ""
+      github_username:
+        description: "GitHub 用户名（选 github / aliyun-github 时必填，如 yanzirue）"
+        required: false
+        type: string
+        default: ""
+      github_token:
+        description: "GitHub classic PAT，需 write:packages + read:packages（选 github / aliyun-github 时必填）"
         required: false
         type: string
         default: ""
@@ -74,6 +106,7 @@ jobs:
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
           echo "gitea_image=192.168.24.10:8024/yanzi/dockermanagementyanzi" >> "$GITHUB_OUTPUT"
           echo "ghcr_image=ghcr.io/yanzirue/dockermanagementyanzi" >> "$GITHUB_OUTPUT"
+          echo "acr_image=crpi-0mbfyuf4ibh2zycj.cn-shanghai.personal.cr.aliyuncs.com/yanziruxue/dockermanagement-yanzi" >> "$GITHUB_OUTPUT"
           echo "✅ VERSION=${VERSION}"
 
       - name: 构建镜像（多阶段：vite → SEA 单文件二进制 → debian 运行镜像）
@@ -98,17 +131,64 @@ jobs:
           docker push "${{ steps.meta.outputs.gitea_image }}:${{ steps.meta.outputs.version }}"
           docker push "${{ steps.meta.outputs.gitea_image }}:latest"
 
-      - name: 推送 ghcr.io（仅手动选 target=ghcr）
-        if: ${{ inputs.target == 'ghcr' }}
+      # 用 shell case 细分目标，避免 Gitea 表达式里 || / && 的历史短路坑。
+      - name: 推送 GitHub 容器镜像库 ghcr.io（需运行时填写用户名 + token）
+        if: ${{ inputs.target != 'gitea' }}
         env:
-          GHCR_USER: ${{ secrets.GHCR_USER }}
-          GHCR_PAT: ${{ secrets.GHCR_PAT }}
+          GH_USER: ${{ inputs.github_username }}
+          GH_TOKEN: ${{ inputs.github_token }}
+          GHCR_IMAGE: ${{ steps.meta.outputs.ghcr_image }}
+          VERSION: ${{ steps.meta.outputs.version }}
         run: |
-          # ghcr 为可选目标：未配置 GHCR_PAT 时清晰跳过，不让可选目标把整个 run 弄红
-          if [ -z "${GHCR_PAT}" ]; then
-            echo "⚠️ GHCR_PAT 未配置，跳过 ghcr 推送（如需推 ghcr，请在仓库 Settings → Actions → Secrets 配置 GHCR_PAT(GitHub classic PAT, write:packages) 与可选 GHCR_USER）"
+          case "${{ inputs.target }}" in
+            github|aliyun-github) ;;
+            *) echo "⏭ 本次 target=${{ inputs.target }}，不推 GitHub，跳过"; exit 0 ;;
+          esac
+          # 凭据门槛：不填就不让运行，绝不误推
+          if [ -z "${GH_USER}" ] || [ -z "${GH_TOKEN}" ]; then
+            echo "❌ 运行工作流时未填 github_username / github_token，拒绝推送 GitHub"
+            exit 1
+          fi
+          echo "${GH_TOKEN}" | docker login ghcr.io -u "${GH_USER}" --password-stdin
+          docker push "${GHCR_IMAGE}:${VERSION}"
+          docker push "${GHCR_IMAGE}:latest"
+
+      - name: 推送阿里云 ACR 个人版（仅版本号变化；需运行时填写用户名 + 密码）
+        if: ${{ inputs.target != 'gitea' }}
+        env:
+          ACR_USERNAME: ${{ inputs.acr_username }}
+          ACR_PASSWORD: ${{ inputs.acr_password }}
+          ACR_REGISTRY: crpi-0mbfyuf4ibh2zycj.cn-shanghai.personal.cr.aliyuncs.com
+          ACR_IMAGE: ${{ steps.meta.outputs.acr_image }}
+          GITEA_IMAGE: ${{ steps.meta.outputs.gitea_image }}
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          case "${{ inputs.target }}" in
+            aliyun|aliyun-github) ;;
+            *) echo "⏭ 本次 target=${{ inputs.target }}，不推 ACR，跳过"; exit 0 ;;
+          esac
+          # 凭据门槛：不填就不让运行，绝不误推
+          if [ -z "${ACR_USERNAME}" ] || [ -z "${ACR_PASSWORD}" ]; then
+            echo "❌ 运行工作流时未填 acr_username / acr_password，拒绝推送阿里云 ACR"
+            exit 1
+          fi
+          echo "${ACR_PASSWORD}" | docker login "${ACR_REGISTRY}" -u "${ACR_USERNAME}" --password-stdin
+          # 版本门控：ACR 已有同版本 tag ⇒ 版本号未变化 ⇒ 跳过（不消耗上传额度）
+          export DOCKER_CLI_EXPERIMENTAL=enabled
+          if docker manifest inspect "${ACR_IMAGE}:${VERSION}" >/dev/null 2>/tmp/acr-manifest.err; then
+            echo "⏭ ACR 已存在 ${ACR_IMAGE}:${VERSION}，版本号未变化，跳过推送"
             exit 0
           fi
-          echo "${GHCR_PAT}" | docker login ghcr.io -u "${GHCR_USER:-yanzirue}" --password-stdin
-          docker push "${{ steps.meta.outputs.ghcr_image }}:${{ steps.meta.outputs.version }}"
-          docker push "${{ steps.meta.outputs.ghcr_image }}:latest"
+          ERR="$(cat /tmp/acr-manifest.err)"
+          case "$ERR" in
+            *"no such manifest"*|*"manifest unknown"*|*"NAME_UNKNOWN"*|*"not found"*|*"404"*)
+              echo "✅ ACR 中无 ${VERSION}，检测到版本号变化，开始推送" ;;
+            *)
+              echo "❌ 无法确认 ACR 版本状态，为安全起见拒绝推送（也请确认控制台已建命名空间 yanziruxue / 仓库 dockermanagement-yanzi）：${ERR}"
+              exit 1 ;;
+          esac
+          # 等价于阿里云控制台给出的三条命令：login → tag → push
+          docker tag "${GITEA_IMAGE}:${VERSION}" "${ACR_IMAGE}:${VERSION}"
+          docker tag "${GITEA_IMAGE}:${VERSION}" "${ACR_IMAGE}:latest"
+          docker push "${ACR_IMAGE}:${VERSION}"
+          docker push "${ACR_IMAGE}:latest"
