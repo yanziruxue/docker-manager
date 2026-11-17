@@ -48,6 +48,8 @@ import {
   transformStacks,
   transformActivityLogs,
 } from "./transforms";
+// v1.53.11：镜像↔容器关联精确判定（digest 优先 + 名称精确兜底，修复升级前后多 tag 全部误报关联）
+import { containerMatchesImage } from "./image-association";
 import type { PageKey, Container, DockerImage, DockerVolume, DockerEngine, Stack, SystemSettings, ActivityLog, EngineResourceStats, UpdateInfo, ImageUpdateDetail, ImageUpdateSummaryView, ImageUpdateStatusView, ResourceTag, NavZone, NavAppItem, NavPageSettings } from "./types";
 import { randomTagColor } from "./components/TagPicker";
 import {
@@ -553,20 +555,12 @@ export default function App() {
       }
       setContainers(xfContainers);
 
-      // 交叉引用：填充镜像的关联容器名称（名称 + ID 双匹配）
+      // 交叉引用：填充镜像的关联容器名称（v1.53.11 精确判定：digest 优先，名称仅兜底）
+      // 旧逻辑只按仓库名做子串包含匹配，升级前后同仓库多 tag 全部误报关联（v1.53.11 修复）。
       const containersForRef = xfContainers;
       for (const img of xfImages) {
         img.associatedContainers = containersForRef
-          .filter((c) => {
-            // 名称匹配：容器 image 字段包含镜像仓库名
-            if (c.image.includes(img.repository)) return true;
-            // ID 回退匹配：容器的 imageId 以镜像 sha256 开头
-            if (c.imageId) {
-              const rawId = c.imageId.replace("sha256:", "");
-              if (rawId.startsWith(img.id)) return true;
-            }
-            return false;
-          })
+          .filter((c) => containerMatchesImage(c, img))
           .map((c) => c.name);
       }
       setImages(xfImages);

@@ -18,6 +18,22 @@
 
 ---
 
+## v1.53.11 — 2026-11-17（**main 分支 · 已构建**）
+
+### 修复：镜像升级前后多个 tag 全部误报「被关联」
+
+- **需求/问题**：用户「堆栈原来用的镜像是 1.1.1，升级后是 1.2.1，镜像管理页面这两个都显示被关联，实际关联的是哪个？」诊断结论：旧关联逻辑 `c.image.includes(img.repository)` 只比仓库名、不比 tag，同一仓库下升级前后所有 tag 都被标成关联（实际容器只跑新 digest）。
+- **已完成**：
+  - `src/image-association.ts`（新建）纯函数 `containerMatchesImage(c, img)` + `normalizeImageRef(ref)`：判定改为**digest 优先**——容器 `imageId`（去 `sha256:` 前缀、兼容 12 位短 id）与镜像 sha256/id 前缀匹配才命中，天然区分升级前后不同 digest；**名称兜底**仅当容器无可解析 imageId 时启用，且必须规范化（剥 registry/library 前缀、空 tag 补 latest）后 `仓库:标签` 精确相等。有 imageId 时名称不得越权命中旧 tag。
+  - `src/App.tsx`：镜像关联容器循环改为 `filter((c) => containerMatchesImage(c, img))`，删除内联模糊匹配；`.map(c.name)` 与列表结构零改动。
+  - `scripts/check-image-association.mjs`（新建）：15 条真实执行断言（核心 bug 场景：容器跑新 digest ⇒ 旧 tag 不命中/新 tag 命中；同 digest 多 tag 兄弟命中；短 id 前缀；无 imageId 名称精确兜底；registry/library 规范化；空 tag 补 latest；有 imageId 名称不越权；悬空/空引用边界）+ 8 条源码接线 + 1 类进程级负向注入（恢复 includes 模糊匹配 → 子进程 exit 1 → 还原字节一致），**25 PASS / 0 FAIL**。
+  - `package.json`：`test:imageassoc` 接入 `test:gates`（25 → **26 组**）。
+- **验证**：`check-image-association` 25 PASS / 0 FAIL；`test:gates` 26 组全绿（新增组 + 原 25 组无一回归）；双 tsc 0 错；版本 1.53.10 → **1.53.11**。
+- **未完成 / 已知限制**：若容器 imageId 指向的镜像已从列表删除（force 删镜像但容器仍在），该容器对所有镜像都不再显示关联（无 digest 可匹配，且名称兜底被禁用）；这是精确判定的预期取舍，避免误报。
+- **下一步**：无。
+
+---
+
 ## v1.53.10 — 2026-11-17（**main 分支 · 已构建**）
 
 ### 镜像管理：同一 digest 的多个 tag 默认折叠，可展开
