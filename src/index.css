@@ -205,3 +205,31 @@ body {
     max-width: 200px;
   }
 }
+
+/* v1.53.12 列表页锁定表头（设置中心 → 页面设置开启，默认关闭）
+   包裹层 overflow-hidden → overflow-clip：clip 不创建滚动容器，
+   让 thead 内 th 的 sticky 穿透到 <main class="overflow-y-auto"> 吸顶。
+   sticky 加在 th（而非 thead/tr）：border-collapse:collapse 下 th 兼容性最好。 */
+.sticky-table-lock th {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background-color: #f8fafc; /* slate-50，不透明，避免滚动行内容透出表头 */
+}
+/* 表头内的排序按钮 / 复选框保持可点，且盖在阴影之上 */
+.sticky-table-lock th button,
+.sticky-table-lock th input {
+  position: relative;
+  z-index: 21;
+}
+/* 吸顶底部分界线，与滚动内容分层 */
+.sticky-table-lock th::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 1px;
+  background: #e2e8f0; /* slate-200 */
+  pointer-events: none;
+}

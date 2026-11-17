@@ -32,9 +32,11 @@ interface VolumesProps {
   engineId?: string;
   defaultVisibleColumns?: string[];
   onRefresh?: () => void;
+  /** v1.53.12：列表滚动时锁定表头（页面设置控制，默认关闭） */
+  lockTableHeader?: boolean;
 }
 
-export function Volumes({ volumes, loading, error, engineId, defaultVisibleColumns, onRefresh }: VolumesProps) {
+export function Volumes({ volumes, loading, error, engineId, defaultVisibleColumns, onRefresh, lockTableHeader = false }: VolumesProps) {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number; volume: DockerVolume } | null>(null);
@@ -405,10 +407,11 @@ export function Volumes({ volumes, loading, error, engineId, defaultVisibleColum
 
       {/* Volume Table */}
       {/* v1.46.5 响应式紧凑化：cq-root 使表格可用宽 <1280px 时自动切紧凑显示 */}
-      <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-        <div className="overflow-x-auto cq-root">
+      {/* v1.53.12：锁定表头时两层 overflow 都换 clip——clip 不建滚动容器，让 thead sticky 穿透到 main 吸顶 */}
+      <div className={`bg-white rounded-xl border border-slate-200 shadow-sm ${lockTableHeader ? "overflow-clip" : "overflow-hidden"}`}>
+        <div className={`${lockTableHeader ? "overflow-x-clip" : "overflow-x-auto"} cq-root`}>
           <table className="w-full min-w-[700px]">
-            <thead>
+            <thead className={lockTableHeader ? "sticky-table-lock" : undefined}>
               <tr className="bg-slate-50/50 border-b border-slate-100">
                 <th className="w-10 px-3 py-3">
                   <input

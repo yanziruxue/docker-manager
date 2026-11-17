@@ -85,6 +85,8 @@ interface ImagesProps {
   imageUpdateStatus?: ImageUpdateStatusView | null;
   /** 检查失败原因（后端不可达 / 引擎未连接等） */
   imageUpdateError?: string | null;
+  /** v1.53.12：列表滚动时锁定表头（页面设置控制，默认关闭） */
+  lockTableHeader?: boolean;
 }
 
 /**
@@ -503,7 +505,7 @@ function ImageImportPanel({
   );
 }
 
-export function Images({ images, loading, error, engineId, onRefresh, onImagesRemoved, defaultVisibleColumns, hideRepoRegistryInit = true, hideRepoLibraryInit = true, onCheckAllUpdates, onCheckImageUpdate, checkingUpdates, imageUpdateStatus, imageUpdateError }: ImagesProps) {
+export function Images({ images, loading, error, engineId, onRefresh, onImagesRemoved, defaultVisibleColumns, hideRepoRegistryInit = true, hideRepoLibraryInit = true, onCheckAllUpdates, onCheckImageUpdate, checkingUpdates, imageUpdateStatus, imageUpdateError, lockTableHeader = false }: ImagesProps) {
   const [search, setSearch] = useState("");
   // 搜索框 ref：非受控模式，原生事件直读 DOM 值（见下方 useEffect 注释）
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -1690,10 +1692,11 @@ export function Images({ images, loading, error, engineId, onRefresh, onImagesRe
 
       {/* Table */}
       {/* v1.46.5 响应式紧凑化：cq-root 使表格可用宽 <1280px 时自动切紧凑显示 */}
-      <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-        <div className="overflow-x-auto cq-root">
+      {/* v1.53.12：锁定表头时两层 overflow 都换 clip——clip 不建滚动容器，让 thead sticky 穿透到 main 吸顶 */}
+      <div className={`bg-white rounded-xl border border-slate-200 shadow-sm ${lockTableHeader ? "overflow-clip" : "overflow-hidden"}`}>
+        <div className={`${lockTableHeader ? "overflow-x-clip" : "overflow-x-auto"} cq-root`}>
           <table className="w-full min-w-[800px]">
-            <thead>
+            <thead className={lockTableHeader ? "sticky-table-lock" : undefined}>
               <tr className="bg-slate-50 border-b border-slate-200">
                 <th className="w-10 px-3 py-3">
                   <input

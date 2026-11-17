@@ -18,7 +18,25 @@
 
 ---
 
-## v1.53.11 — 2026-11-17（**main 分支 · 已构建**）
+## v1.53.12 — 2026-11-17（**main 分支 · 已构建**）
+
+### 新增：列表页锁定表头（设置中心 → 页面设置，默认关闭）
+
+- **需求**：容器管理 / 堆栈管理 / 镜像管理 / 数据卷管理 / 网络管理，下滑时可设置是否锁定表头；设置中心-页面设置可开启或关闭，默认关闭。
+- **已完成**：
+  - `src/types.ts` / `server/settings.ts`：`ModalConfig.lockTableHeader?: boolean`，`DEFAULT_SETTINGS.modal.lockTableHeader = false`，归一化强制布尔（`=== true`，非法/缺失回落 false）。
+  - `src/pages/Settings.tsx`：页面设置新增「锁定表头」Card + Toggle（`update("modal","lockTableHeader",val)`），点底部「保存设置」生效。
+  - `src/App.tsx`：向 5 个列表页统一传 `lockTableHeader={settings?.modal?.lockTableHeader === true}`。
+  - 5 个页面：props 加字段（默认 false）；锁定开启时包裹层 `overflow-hidden → overflow-clip`、内层 `overflow-x-auto → overflow-x-clip`（**clip 不建立滚动容器**，sticky 才能穿透到 `<main class="overflow-y-auto">` 吸顶），`<thead>` 加 `sticky-table-lock` class；默认关闭时 class 与旧版完全一致。
+  - `src/index.css`：`.sticky-table-lock th { position: sticky; top: 0; z-index: 20; background:#f8fafc }` + 吸顶底部分界线，th 内按钮/复选框保持可点。
+  - `scripts/check-sticky-header.mjs`（新建）：45 PASS / 0 FAIL（服务端默认值/归一化、类型、设置开关、App 传参、5 页面接线、CSS 规则、门禁接入 + 1 类进程级负向注入：sticky→static → exit 1 → 还原字节一致）。
+  - `package.json`：`test:stickyheader` 接入 `test:gates`（26 → **27 组**）。
+- **验证**：`check-sticky-header` 45 PASS / 0 FAIL；`test:gates` 27 组全绿；双 tsc 0 错；版本 1.53.11 → **1.53.12**。
+- **已知取舍**：采用「整页滚动 + 表头吸顶」方案（用户选定）；锁定开启时表格包裹层用 clip 替代 auto，故**窄屏下表格横向滚动不可用**（宽屏 ≥700~800px 无影响，因表格本身有 min-width）；关闭时行为与旧版逐字节一致。
+
+---
+
+## v1.53.11 — 2026-11-17（**main 分支 · 已构建 · 已发 Gitea Release**）
 
 ### 修复：镜像升级前后多个 tag 全部误报「被关联」
 

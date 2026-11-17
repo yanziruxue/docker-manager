@@ -29,6 +29,8 @@ import { addOpLog } from "../opLog";
 interface NetworkManagerProps {
   engineId?: string;
   onRefresh?: () => void;
+  /** v1.53.12：列表滚动时锁定表头（页面设置控制，默认关闭） */
+  lockTableHeader?: boolean;
 }
 
 /** KEY=VALUE 多行文本 → 对象（空行跳过） */
@@ -52,7 +54,7 @@ function stringifyKV(obj?: Record<string, string>): string {
     .join("\n");
 }
 
-export function NetworkManager({ engineId, onRefresh }: NetworkManagerProps) {
+export function NetworkManager({ engineId, onRefresh, lockTableHeader = false }: NetworkManagerProps) {
   const [networks, setNetworks] = useState<DockerNetwork[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -210,10 +212,11 @@ export function NetworkManager({ engineId, onRefresh }: NetworkManagerProps) {
       </div>
 
       {/* Network Table */}
-      <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-        <div className="overflow-x-auto">
+      {/* v1.53.12：锁定表头时两层 overflow 都换 clip——clip 不建滚动容器，让 thead sticky 穿透到 main 吸顶 */}
+      <div className={`bg-white rounded-xl border border-slate-200 shadow-sm ${lockTableHeader ? "overflow-clip" : "overflow-hidden"}`}>
+        <div className={lockTableHeader ? "overflow-x-clip" : "overflow-x-auto"}>
           <table className="w-full min-w-[760px]">
-            <thead>
+            <thead className={lockTableHeader ? "sticky-table-lock" : undefined}>
               <tr className="bg-slate-50/50 border-b border-slate-100">
                 <th className="text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider px-5 py-3 whitespace-nowrap">网络名称</th>
                 <th className="text-left text-[11px] font-semibold text-slate-400 uppercase tracking-wider px-3 py-3 whitespace-nowrap">驱动</th>

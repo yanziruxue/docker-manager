@@ -705,6 +705,12 @@ export interface ModalConfig {
   /** 操作结果弹窗自动关闭延迟（秒）；0 = 不自动关闭 */
   autoCloseDelay: number;
   /**
+   * 列表页锁定表头（v1.53.12，默认关闭）：容器/堆栈/镜像/数据卷/网络 五个列表页滚动时表头吸顶。
+   * false（默认关闭）= 表头随页面滚动，与旧行为一致；true = 表头 sticky 固定在内容区顶部。
+   * 设置中心 → 页面设置 切换，服务端强制布尔归一化。
+   */
+  lockTableHeader?: boolean;
+  /**
    * 登录后默认显示的页面（v1.42.9）：navigation / dashboard / containers / stacks /
    * images / volumes / networks / notifications / settings。空串或非法值回落为 "dashboard"。
    */

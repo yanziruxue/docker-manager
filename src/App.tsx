@@ -1028,6 +1028,7 @@ export default function App() {
               navEnabled={!(settings?.modal?.hiddenPages || []).includes("navigation")}
               navZones={navZones}
               onAddToNav={handleAddContainerToNav}
+              lockTableHeader={settings?.modal?.lockTableHeader === true}
             />
           )}
           {page === "stacks" && (
@@ -1045,6 +1046,7 @@ export default function App() {
               autoDetectWebui={settings?.compose?.autoDetectWebui ?? true}
               defaultVisibleColumns={settings?.columnVisibility?.stackList}
               onOpenContainerDetail={(name, tab) => handleNavigate("containers", { focusContainerName: name, focusContainerTab: tab })}
+              lockTableHeader={settings?.modal?.lockTableHeader === true}
             />
           )}
           {page === "images" && (
@@ -1066,6 +1068,7 @@ export default function App() {
               checkingUpdates={checkingUpdates}
               imageUpdateStatus={imageUpdateStatus}
               imageUpdateError={imageUpdateError}
+              lockTableHeader={settings?.modal?.lockTableHeader === true}
             />
           )}
           {page === "volumes" && (
@@ -1076,12 +1079,14 @@ export default function App() {
               engineId={activeEngineId}
               defaultVisibleColumns={settings?.columnVisibility?.volumes}
               onRefresh={() => activeEngineId && loadEngineData(activeEngineId)}
+              lockTableHeader={settings?.modal?.lockTableHeader === true}
             />
           )}
           {page === "networks" && (
             <NetworkManager
               engineId={activeEngineId}
               onRefresh={() => activeEngineId && loadEngineData(activeEngineId)}
+              lockTableHeader={settings?.modal?.lockTableHeader === true}
             />
           )}
           {page === "notifications" && (

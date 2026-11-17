@@ -93,6 +93,8 @@ interface ContainersProps {
   navZones?: NavZone[];
   /** 把容器写入指定分组；真实落盘 /api/nav-groups，Promise 失败时弹窗内提示 */
   onAddToNav?: (groupId: string, app: NavAppItem) => Promise<void>;
+  /** v1.53.12：列表滚动时锁定表头（页面设置控制，默认关闭） */
+  lockTableHeader?: boolean;
 }
 
 // 堆栈配色：一个堆栈一种颜色用于区分。完整字面量（含 dot 的 bg-X-500），
@@ -126,7 +128,7 @@ function uptimeDays(uptime: string): string {
   return m[2].toLowerCase() === "month" ? `${n * 30}天` : `${n}天`;
 }
 
-export function Containers({ containers, onNavigate, onRefresh, loading, error, engineId, defaultVisibleColumns, containerDetailStyle = "drawer", focusContainerName, focusContainerTab = "", onFocusContainerConsumed, stacks, navEnabled = false, navZones = [], onAddToNav }: ContainersProps) {
+export function Containers({ containers, onNavigate, onRefresh, loading, error, engineId, defaultVisibleColumns, containerDetailStyle = "drawer", focusContainerName, focusContainerTab = "", onFocusContainerConsumed, stacks, navEnabled = false, navZones = [], onAddToNav, lockTableHeader = false }: ContainersProps) {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -478,9 +480,10 @@ export function Containers({ containers, onNavigate, onRefresh, loading, error, 
 
       {/* Table */}
       {/* v1.46.5 响应式紧凑化：cq-root 使表格可用宽 <1280px 时自动切紧凑显示 */}
-      <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden cq-root">
+      {/* v1.53.12：锁定表头时 overflow-hidden→overflow-clip（clip 不建滚动容器，让 thead sticky 穿透到 main 吸顶） */}
+      <div className={`bg-white rounded-xl border border-slate-200 shadow-sm cq-root ${lockTableHeader ? "overflow-clip" : "overflow-hidden"}`}>
         <table className="w-full">
-          <thead>
+          <thead className={lockTableHeader ? "sticky-table-lock" : undefined}>
             <tr className="bg-slate-50 border-b border-slate-200">
               <th className="w-10 px-4 py-3">
                 <button onClick={toggleSelectAll} className="text-slate-400 hover:text-slate-600">

@@ -343,9 +343,11 @@ interface StacksProps {
   autoDetectWebui?: boolean;
   /** 点击容器子表「状态」格回调（跳转容器详情，由 App 提供跨页导航） */
   onOpenContainerDetail?: (containerName: string, tab?: "info" | "logs" | "terminal") => void;
+  /** v1.53.12：列表滚动时锁定表头（页面设置控制，默认关闭） */
+  lockTableHeader?: boolean;
 }
 
-export function Stacks({ stacks, loading, error, engineId, onRefresh, menuLanguage = "zh", tagLibrary = [], onCreateTag, defaultVisibleColumns, defaultSubColumns, autoCloseDelay = 5, composeTemplates = [], autoDetectWebui = true, onOpenContainerDetail }: StacksProps) {
+export function Stacks({ stacks, loading, error, engineId, onRefresh, menuLanguage = "zh", tagLibrary = [], onCreateTag, defaultVisibleColumns, defaultSubColumns, autoCloseDelay = 5, composeTemplates = [], autoDetectWebui = true, onOpenContainerDetail, lockTableHeader = false }: StacksProps) {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   // 排序：默认按堆栈名称升序；名称/状态/标签/容器数 列头可点击切换
@@ -845,9 +847,10 @@ export function Stacks({ stacks, loading, error, engineId, onRefresh, menuLangua
           点击操作立即弹出命令输出弹窗（SSE 实时滚动显示 compose 输出） */}
 
       {/* Table */}
-      <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+      {/* v1.53.12：锁定表头时 overflow-hidden→overflow-clip（clip 不建滚动容器，让 thead sticky 穿透到 main 吸顶） */}
+      <div className={`bg-white rounded-xl border border-slate-200 shadow-sm ${lockTableHeader ? "overflow-clip" : "overflow-hidden"}`}>
         <table className="w-full">
-          <thead>
+          <thead className={lockTableHeader ? "sticky-table-lock" : undefined}>
             <tr className="bg-slate-50 border-b border-slate-200">
               <th className="w-10 px-4 py-3">
                 <button onClick={toggleSelectAll} className="text-slate-400 hover:text-slate-600">
