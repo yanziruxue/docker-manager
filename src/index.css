@@ -206,7 +206,7 @@ body {
   }
 }
 
-/* v1.53.12 列表页锁定表头（设置中心 → 页面设置开启，默认关闭）
+/* v1.53.12 列表页锁定表头（设置中心 → 页面设置控制，v1.53.13 起默认开启）
    包裹层 overflow-hidden → overflow-clip：clip 不创建滚动容器，
    让 thead 内 th 的 sticky 穿透到 <main class="overflow-y-auto"> 吸顶。
    sticky 加在 th（而非 thead/tr）：border-collapse:collapse 下 th 兼容性最好。 */

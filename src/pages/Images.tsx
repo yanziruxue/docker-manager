@@ -85,7 +85,7 @@ interface ImagesProps {
   imageUpdateStatus?: ImageUpdateStatusView | null;
   /** 检查失败原因（后端不可达 / 引擎未连接等） */
   imageUpdateError?: string | null;
-  /** v1.53.12：列表滚动时锁定表头（页面设置控制，默认关闭） */
+  /** v1.53.12：列表滚动时锁定表头（页面设置控制，v1.53.13 起默认开启） */
   lockTableHeader?: boolean;
 }
 
@@ -505,7 +505,7 @@ function ImageImportPanel({
   );
 }
 
-export function Images({ images, loading, error, engineId, onRefresh, onImagesRemoved, defaultVisibleColumns, hideRepoRegistryInit = true, hideRepoLibraryInit = true, onCheckAllUpdates, onCheckImageUpdate, checkingUpdates, imageUpdateStatus, imageUpdateError, lockTableHeader = false }: ImagesProps) {
+export function Images({ images, loading, error, engineId, onRefresh, onImagesRemoved, defaultVisibleColumns, hideRepoRegistryInit = true, hideRepoLibraryInit = true, onCheckAllUpdates, onCheckImageUpdate, checkingUpdates, imageUpdateStatus, imageUpdateError, lockTableHeader = true }: ImagesProps) {
   const [search, setSearch] = useState("");
   // 搜索框 ref：非受控模式，原生事件直读 DOM 值（见下方 useEffect 注释）
   const searchInputRef = useRef<HTMLInputElement>(null);

@@ -93,7 +93,7 @@ interface ContainersProps {
   navZones?: NavZone[];
   /** 把容器写入指定分组；真实落盘 /api/nav-groups，Promise 失败时弹窗内提示 */
   onAddToNav?: (groupId: string, app: NavAppItem) => Promise<void>;
-  /** v1.53.12：列表滚动时锁定表头（页面设置控制，默认关闭） */
+  /** v1.53.12：列表滚动时锁定表头（页面设置控制，v1.53.13 起默认开启） */
   lockTableHeader?: boolean;
 }
 
@@ -128,7 +128,7 @@ function uptimeDays(uptime: string): string {
   return m[2].toLowerCase() === "month" ? `${n * 30}天` : `${n}天`;
 }
 
-export function Containers({ containers, onNavigate, onRefresh, loading, error, engineId, defaultVisibleColumns, containerDetailStyle = "drawer", focusContainerName, focusContainerTab = "", onFocusContainerConsumed, stacks, navEnabled = false, navZones = [], onAddToNav, lockTableHeader = false }: ContainersProps) {
+export function Containers({ containers, onNavigate, onRefresh, loading, error, engineId, defaultVisibleColumns, containerDetailStyle = "drawer", focusContainerName, focusContainerTab = "", onFocusContainerConsumed, stacks, navEnabled = false, navZones = [], onAddToNav, lockTableHeader = true }: ContainersProps) {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [selected, setSelected] = useState<Set<string>>(new Set());

@@ -32,11 +32,11 @@ interface VolumesProps {
   engineId?: string;
   defaultVisibleColumns?: string[];
   onRefresh?: () => void;
-  /** v1.53.12：列表滚动时锁定表头（页面设置控制，默认关闭） */
+  /** v1.53.12：列表滚动时锁定表头（页面设置控制，v1.53.13 起默认开启） */
   lockTableHeader?: boolean;
 }
 
-export function Volumes({ volumes, loading, error, engineId, defaultVisibleColumns, onRefresh, lockTableHeader = false }: VolumesProps) {
+export function Volumes({ volumes, loading, error, engineId, defaultVisibleColumns, onRefresh, lockTableHeader = true }: VolumesProps) {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number; volume: DockerVolume } | null>(null);

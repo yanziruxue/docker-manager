@@ -18,6 +18,23 @@
 
 ---
 
+## v1.53.13 — 2026-11-17（**main 分支 · 已构建**）
+
+### 变更：列表页锁定表头默认开启（尊重用户显式关闭）
+
+- **需求**：设置中心 → 页面设置 →「列表页滚动时固定表头」默认开启。
+- **已完成**：
+  - **关键陷阱**：归一化 `lockTableHeader: parsed?.modal?.lockTableHeader === true` 会把缺失字段强制成 false，仅改 `DEFAULT` 无效；故归一化翻转为 `!== false` —— 缺失/非法回落默认 `true`，**仅用户显式 false 才关闭**（老用户曾手动关过的保持关闭，不覆盖其选择）。
+  - `server/settings.ts`：`DEFAULT_SETTINGS.modal.lockTableHeader: false → true` + 归一化 `=== true → !== false`，注释同步。
+  - `src/App.tsx`：5 处传参 `=== true → !== false`；`src/pages/Settings.tsx`：Toggle `active === true → !== false`，文案改「默认开启」。
+  - 5 个页面：props 解构默认值 `= false → = true`；`src/types.ts` 与页面/CSS 注释同步「默认开启」。
+  - `scripts/check-sticky-header.mjs`：断言 false→true、`=== true`→`!== false`、默认关闭→开启、解构 `= false`→`= true`；45 PASS / 0 FAIL（含 1 类负向注入）。
+- **验证**：`check-sticky-header` 45 PASS；`test:gates` 27 组全绿；双 tsc 0 错；版本 1.53.12 → **1.53.13**。
+- **未完成 / 已知限制**：无（沿用 v1.53.12 取舍：锁定开启时窄屏表格横向滚动不可用，宽屏无影响）。
+- **下一步**：按惯例推 Gitea main；tag/Release 待用户需求。
+
+---
+
 ## v1.53.12 — 2026-11-17（**main 分支 · 已构建**）
 
 ### 新增：列表页锁定表头（设置中心 → 页面设置，默认关闭）

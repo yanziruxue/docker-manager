@@ -1,13 +1,13 @@
 /**
- * 列表页「锁定表头」门禁（v1.53.12）。
+ * 列表页「锁定表头」门禁（v1.53.12，v1.53.13 起默认开启）。
  *
- * 背景：容器/堆栈/镜像/数据卷/网络 5 个列表页在设置中心 → 页面设置可开启「滚动时锁定表头」，
- * 默认关闭。实现要点是 CSS sticky 表头 + 包裹层 overflow-hidden→overflow-clip
- * （clip 不建立滚动容器，sticky 才能穿透到 <main class="overflow-y-auto"> 吸顶）。
+ * 背景：容器/堆栈/镜像/数据卷/网络 5 个列表页在设置中心 → 页面设置可开关「滚动时锁定表头」，
+ * v1.53.13 起默认开启（仅用户显式 false 关闭）。实现要点是 CSS sticky 表头 + 包裹层
+ * overflow-hidden→overflow-clip（clip 不建立滚动容器，sticky 才能穿透到 <main class="overflow-y-auto"> 吸顶）。
  * 这类接线是「源码看着对、运行时不吸顶」的静默失败，故做源码结构断言。
  *
  * 覆盖：
- *   ① 服务端默认 false + 归一化强制布尔（源码级）；
+ *   ① 服务端默认 true + 归一化仅显式 false 关闭（源码级）；
  *   ② 类型定义 ModalConfig.lockTableHeader；
  *   ③ 设置中心 Toggle 接线；
  *   ④ App.tsx 向 5 个页面传 lockTableHeader；
@@ -50,41 +50,41 @@ const pkg = JSON.parse(read("package.json"));
 const pageSrc = Object.fromEntries(PAGES.map((p) => [p, read(`src/pages/${p}.tsx`)]));
 
 console.log("== ① 服务端默认值与归一化 ==");
-ok("server/settings.ts DEFAULT_SETTINGS.modal 含 lockTableHeader: false（默认关闭）",
-  /modal:\s*\{[\s\S]{0,400}?lockTableHeader:\s*false/.test(settingsSrc));
-ok("server/settings.ts 归一化强制布尔 lockTableHeader: parsed?.modal?.lockTableHeader === true",
-  /lockTableHeader:\s*parsed\?\.modal\?\.lockTableHeader\s*===\s*true/.test(settingsSrc));
+ok("server/settings.ts DEFAULT_SETTINGS.modal 含 lockTableHeader: true（默认开启）",
+  /modal:\s*\{[\s\S]{0,400}?lockTableHeader:\s*true/.test(settingsSrc));
+ok("server/settings.ts 归一化仅显式 false 关闭 lockTableHeader: parsed?.modal?.lockTableHeader !== false",
+  /lockTableHeader:\s*parsed\?\.modal\?\.lockTableHeader\s*!==\s*false/.test(settingsSrc));
 ok("server/settings.ts 归一化保留旧字段（modal spread 仍在）",
   /\.\.\.DEFAULT_SETTINGS\.modal/.test(settingsSrc) && /\.\.\.\(parsed\?\.modal \|\| \{\}\)/.test(settingsSrc));
 
 console.log("\n== ② 类型定义 ==");
 ok("types.ts ModalConfig 声明 lockTableHeader?: boolean",
   /export interface ModalConfig\s*\{[\s\S]{0,500}?lockTableHeader\?:\s*boolean/.test(typesSrc));
-ok("types.ts 注释标注 v1.53.12 与默认关闭",
-  /lockTableHeader\?:\s*boolean/.test(typesSrc) && /v1\.53\.12/.test(typesSrc) && /默认关闭/.test(typesSrc));
+ok("types.ts 注释标注 v1.53.13 与默认开启",
+  /lockTableHeader\?:\s*boolean/.test(typesSrc) && /v1\.53\.13/.test(typesSrc) && /默认开启/.test(typesSrc));
 
 console.log("\n== ③ 设置中心开关 ==");
 ok("Settings.tsx 页面设置区存在 lockTableHeader Toggle",
   /activeSection === "modal"[\s\S]*?lockTableHeader[\s\S]*?activeSection === "tags"/.test(settingsUiSrc) ||
   /lockTableHeader/.test(settingsUiSrc));
 ok("Settings.tsx Toggle 绑定 update(\"modal\", \"lockTableHeader\", val)",
-  /<Toggle[\s\S]{0,200}?active=\{data\.modal\?\.lockTableHeader === true\}[\s\S]{0,120}?onChange=\{\(val\) => update\("modal", "lockTableHeader", val\)\}/.test(settingsUiSrc));
-ok("Settings.tsx 锁定表头 Card 文案含「默认关闭」",
-  /锁定表头[\s\S]{0,400}?默认关闭/.test(settingsUiSrc));
+  /<Toggle[\s\S]{0,200}?active=\{data\.modal\?\.lockTableHeader !== false\}[\s\S]{0,120}?onChange=\{\(val\) => update\("modal", "lockTableHeader", val\)\}/.test(settingsUiSrc));
+ok("Settings.tsx 锁定表头 Card 文案含「默认开启」",
+  /锁定表头[\s\S]{0,400}?默认开启/.test(settingsUiSrc));
 
 console.log("\n== ④ App.tsx 传参 ==");
-const lockPropCount = (appSrc.match(/lockTableHeader=\{settings\?\.modal\?\.lockTableHeader === true\}/g) || []).length;
+const lockPropCount = (appSrc.match(/lockTableHeader=\{settings\?\.modal\?\.lockTableHeader !== false\}/g) || []).length;
 ok(`App.tsx 向 5 个页面传 lockTableHeader（实际 ${lockPropCount} 处）`, lockPropCount === 5);
 for (const p of PAGES) {
   ok(`App.tsx <${p}> 区块内传 lockTableHeader`,
-    new RegExp(`<${p}[\\s\\S]{0,1400}?lockTableHeader=\\{settings\\?\\.modal\\?\\.lockTableHeader === true\\}`).test(appSrc));
+    new RegExp(`<${p}[\\s\\S]{0,1400}?lockTableHeader=\\{settings\\?\\.modal\\?\\.lockTableHeader !== false\\}`).test(appSrc));
 }
 
 console.log("\n== ⑤ 5 个页面接线 ==");
 for (const p of PAGES) {
   const s = pageSrc[p];
   ok(`${p}.tsx props 接口声明 lockTableHeader?: boolean`, /lockTableHeader\?:\s*boolean/.test(s));
-  ok(`${p}.tsx 组件解构 lockTableHeader = false（默认关闭）`, /lockTableHeader\s*=\s*false\s*\}/.test(s));
+  ok(`${p}.tsx 组件解构 lockTableHeader = true（默认开启）`, /lockTableHeader\s*=\s*true\s*\}/.test(s));
   ok(`${p}.tsx 包裹层 overflow-hidden ↔ overflow-clip 切换`,
     /lockTableHeader \? "overflow-clip" : "overflow-hidden"/.test(s));
   ok(`${p}.tsx thead 加 sticky-table-lock class`,

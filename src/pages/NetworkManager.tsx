@@ -29,7 +29,7 @@ import { addOpLog } from "../opLog";
 interface NetworkManagerProps {
   engineId?: string;
   onRefresh?: () => void;
-  /** v1.53.12：列表滚动时锁定表头（页面设置控制，默认关闭） */
+  /** v1.53.12：列表滚动时锁定表头（页面设置控制，v1.53.13 起默认开启） */
   lockTableHeader?: boolean;
 }
 
@@ -54,7 +54,7 @@ function stringifyKV(obj?: Record<string, string>): string {
     .join("\n");
 }
 
-export function NetworkManager({ engineId, onRefresh, lockTableHeader = false }: NetworkManagerProps) {
+export function NetworkManager({ engineId, onRefresh, lockTableHeader = true }: NetworkManagerProps) {
   const [networks, setNetworks] = useState<DockerNetwork[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);

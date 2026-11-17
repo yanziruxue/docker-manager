@@ -4315,17 +4315,17 @@ docker-compose version</code>
               </FormField>
             </Card>
 
-            {/* v1.53.12：列表页锁定表头开关（默认关闭） */}
+            {/* v1.53.13：列表页锁定表头开关（默认开启） */}
             <Card title="锁定表头" icon={<Columns size={16} />}>
               <div className="flex items-center justify-between">
                 <div className="pr-4">
                   <div className="text-sm font-medium text-slate-700">列表页滚动时固定表头</div>
                   <div className="text-xs text-slate-400 mt-0.5 leading-relaxed">
-                    开启后，容器 / 堆栈 / 镜像 / 数据卷 / 网络 五个列表页向下滚动时表头吸顶，方便对照列名。默认关闭（表头随页面滚动）。点击页面底部「保存设置」后生效。
+                    开启后，容器 / 堆栈 / 镜像 / 数据卷 / 网络 五个列表页向下滚动时表头吸顶，方便对照列名。默认开启（关闭后表头随页面滚动）。点击页面底部「保存设置」后生效。
                   </div>
                 </div>
                 <Toggle
-                  active={data.modal?.lockTableHeader === true}
+                  active={data.modal?.lockTableHeader !== false}
                   onChange={(val) => update("modal", "lockTableHeader", val)}
                 />
               </div>

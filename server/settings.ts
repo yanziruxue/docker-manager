@@ -168,8 +168,8 @@ const DEFAULT_SETTINGS = {
    */
   modal: {
     autoCloseDelay: 5,
-    // 列表页锁定表头（v1.53.12）：默认关闭，表头随页面滚动
-    lockTableHeader: false,
+    // 列表页锁定表头（v1.53.13 起默认开启）：表头滚动时吸顶；用户可在设置中心关闭
+    lockTableHeader: true,
     // 容器详情视图：drawer = 半页面（右侧抽屉，默认）；modal = 居中弹窗
     containerDetailStyle: "drawer",
     /**
@@ -366,8 +366,8 @@ export function getSettings(): any {
         modal: {
           ...DEFAULT_SETTINGS.modal,
           ...(parsed?.modal || {}),
-          // 锁定表头（v1.53.12）：强制布尔，非法/缺失回落默认 false
-          lockTableHeader: parsed?.modal?.lockTableHeader === true,
+          // 锁定表头（v1.53.13 默认开启）：仅显式 false 才关闭，缺失/非法回落默认 true
+          lockTableHeader: parsed?.modal?.lockTableHeader !== false,
           // 页面显示控制（v1.51.4）：保留合法 key、去重、排除 settings
           hiddenPages: normalizeHiddenPages(parsed?.modal?.hiddenPages),
           // 引擎切换超时（秒）：钳制 5~300，非法/缺失回落默认 30

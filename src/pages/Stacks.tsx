@@ -343,11 +343,11 @@ interface StacksProps {
   autoDetectWebui?: boolean;
   /** 点击容器子表「状态」格回调（跳转容器详情，由 App 提供跨页导航） */
   onOpenContainerDetail?: (containerName: string, tab?: "info" | "logs" | "terminal") => void;
-  /** v1.53.12：列表滚动时锁定表头（页面设置控制，默认关闭） */
+  /** v1.53.12：列表滚动时锁定表头（页面设置控制，v1.53.13 起默认开启） */
   lockTableHeader?: boolean;
 }
 
-export function Stacks({ stacks, loading, error, engineId, onRefresh, menuLanguage = "zh", tagLibrary = [], onCreateTag, defaultVisibleColumns, defaultSubColumns, autoCloseDelay = 5, composeTemplates = [], autoDetectWebui = true, onOpenContainerDetail, lockTableHeader = false }: StacksProps) {
+export function Stacks({ stacks, loading, error, engineId, onRefresh, menuLanguage = "zh", tagLibrary = [], onCreateTag, defaultVisibleColumns, defaultSubColumns, autoCloseDelay = 5, composeTemplates = [], autoDetectWebui = true, onOpenContainerDetail, lockTableHeader = true }: StacksProps) {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   // 排序：默认按堆栈名称升序；名称/状态/标签/容器数 列头可点击切换
