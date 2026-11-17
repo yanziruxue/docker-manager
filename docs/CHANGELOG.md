@@ -18,6 +18,22 @@
 
 ---
 
+## v1.53.10 — 2026-11-17（**main 分支 · 已构建**）
+
+### 镜像管理：同一 digest 的多个 tag 默认折叠，可展开
+
+- **需求**：用户「digest 一样的其他收起，可以展开收起，默认收起显示 latest」。Gitea 镜像库里同一 digest 会带 `latest` + 若干 `sha-xxx` 多个 tag，镜像页 `transformImages` 按 RepoTags 拆行后显示成多行，视觉杂乱。
+- **已完成**：
+  - `src/image-group.ts`（新建）纯函数 `groupImagesByDigest(images)`：按完整 sha256 分组（跨 registry 同名 tag 收敛到一组），代表行优先 `latest`、否则取 `repository:tag` 字典序最小；无 sha256 的悬空镜像各自独立成组；组间顺序沿用已排序输入。纯函数无 React/网络依赖，门禁可真实执行。
+  - `src/pages/Images.tsx`：新增 `expandedDigests: Set<string>` state（默认空 = 全收起）；`imageGroups` + `displayRows` 两个 useMemo——收起时每组仅显代表行，展开时追加该组 hidden 行；表格首列旁加箭头列，代表行且组内 >1 tag 时显示 `▸/▾`，点击切 `toggleDigest(groupKey)`；展开行仓库名缩进 + 弱化，与代表行区分。勾选仍按 `img.id`、右键菜单/列显隐/排序/全选逻辑零改动，全展开后逐字节等同旧视图。
+  - `scripts/check-image-group.mjs`（新建）：21 条真实执行断言（分组数/代表行 latest 优先/无 latest 字典序/跨 registry 合并/悬空独立/空数组/单行/组间顺序）+ 13 条源码接线 + 1 类进程级负向注入（取消 latest 优先 → 子进程 exit 1 → 还原字节一致），**37 PASS / 0 FAIL**。
+  - `package.json`：`test:imagegroup` 接入 `test:gates`（24 → **25 组**）。
+- **验证**：`check-image-group` 37 PASS / 0 FAIL；`test:gates` 25 组全绿；双 tsc 0 错；版本 1.53.9 → **1.53.10**。
+- **未完成 / 已知限制**：折叠态为会话内状态，刷新页面/切换 engine 后回到全收起（不持久化）；箭头只在代表行显示，展开的行无独立箭头（点代表行箭头统一收起）。
+- **下一步**：无。
+
+---
+
 ## v1.53.9 — 2026-11-17（**main 分支 · 已构建**）
 
 ### 容器右键「添加到导航页」：已在导航页的容器置灰禁止重复添加

@@ -20,6 +20,8 @@ import {
   RotateCcw,
   Lock,
   Unlock,
+  ChevronRight,
+  ChevronDown,
 } from "lucide-react";
 import type { DockerImage, PullTask, ImageUpdateStatusView, ImageLock } from "../types";
 import { Tag } from "../components/Badge";
@@ -45,6 +47,7 @@ import {
 } from "../api";
 import { addOpLog } from "../opLog";
 import { formatBytes, parseSizeBytes, stripLibraryPrefix, stripRegistryHost } from "../transforms";
+import { groupImagesByDigest } from "../image-group";
 
 interface ImagesProps {
   images: DockerImage[];
@@ -1186,6 +1189,9 @@ export function Images({ images, loading, error, engineId, onRefresh, onImagesRe
   // 表头点击排序（与容器/堆栈页同模式）：sortKey=null 保持 daemon 原始顺序；同列再点翻转方向
   const [sortKey, setSortKey] = useState<string | null>(null);
   const [sortDir, setSortDir] = useState<1 | -1>(1);
+  // v1.53.10：同一 digest 多 tag 折叠。默认收起（空 Set = 每组只显示代表行），
+  // 点代表行的箭头把该 digest 加入 Set 即展开全部 tag。切换 engine/刷新后按 key 自然失效。
+  const [expandedDigests, setExpandedDigests] = useState<Set<string>>(new Set());
   const toggleSort = (key: string) => {
     if (sortKey === key) setSortDir((d) => (d === 1 ? -1 : 1));
     else { setSortKey(key); setSortDir(1); }
@@ -1251,6 +1257,31 @@ export function Images({ images, loading, error, engineId, onRefresh, onImagesRe
       return 0;
     });
   }, [images, search, filter, hideRepoRegistry, hideRepoLibrary, sortKey, sortDir, imageUpdateStatus]);
+
+  // v1.53.10：按 digest 把已排序 filtered 分组（组间顺序沿用排序结果），默认每组只显代表行。
+  const imageGroups = useMemo(() => groupImagesByDigest(filtered), [filtered]);
+  const toggleDigest = (key: string) => {
+    setExpandedDigests((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  };
+  // 收起：每组仅代表行；展开：追加该组其余 tag 行（缩进展示）。
+  const displayRows = useMemo(() => {
+    const rows: Array<{ img: DockerImage; groupKey: string; isRepresentative: boolean; hiddenCount: number; expanded: boolean }> = [];
+    for (const group of imageGroups) {
+      const expanded = expandedDigests.has(group.key);
+      rows.push({ img: group.representative, groupKey: group.key, isRepresentative: true, hiddenCount: group.hidden.length, expanded });
+      if (expanded) {
+        for (const img of group.hidden) {
+          rows.push({ img, groupKey: group.key, isRepresentative: false, hiddenCount: 0, expanded });
+        }
+      }
+    }
+    return rows;
+  }, [imageGroups, expandedDigests]);
 
   // ⚠️ 勾选按「镜像」粒度计：transformImages 按 RepoTag 拆行 ⇒ 同一镜像 id 多行。
   // 全选/取消判断必须走 id 维度——早期版本用 `selected.size === filtered.length`
@@ -1673,6 +1704,7 @@ export function Images({ images, loading, error, engineId, onRefresh, onImagesRe
                     className="rounded border-slate-300 text-blue-500 focus:ring-blue-500"
                   />
                 </th>
+                <th className="w-8 px-0 py-3" aria-label="展开收起" />
                 {visibleColumns.has("repository") && <SortableTh label="仓库名" sortKey={sortKey} dir={sortDir} sortId="repository" onSort={toggleSort} className="text-left text-xs font-semibold text-slate-500 uppercase tracking-wider px-5 py-3 whitespace-nowrap" />}
                 {visibleColumns.has("tag") && <SortableTh label="标签" sortKey={sortKey} dir={sortDir} sortId="tag" onSort={toggleSort} className="text-left text-xs font-semibold text-slate-500 uppercase tracking-wider px-3 py-3 whitespace-nowrap" />}
                 {visibleColumns.has("id") && <SortableTh label="镜像 ID" sortKey={sortKey} dir={sortDir} sortId="id" onSort={toggleSort} className="text-left text-xs font-semibold text-slate-500 uppercase tracking-wider px-3 py-3 whitespace-nowrap" />}
@@ -1684,9 +1716,9 @@ export function Images({ images, loading, error, engineId, onRefresh, onImagesRe
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-50">
-              {filtered.map((img) => (
+              {displayRows.map(({ img, groupKey, isRepresentative, hiddenCount, expanded }) => (
                 <tr
-                  key={`${img.id}|${img.repository}|${img.tag}`}
+                  key={`${groupKey}|${img.repository}|${img.tag}`}
                   className={`hover:bg-slate-50 transition-colors cursor-context-menu ${selected.has(img.id) ? "bg-blue-50/50" : ""}`}
                   onContextMenu={(e) => { e.preventDefault(); setContextMenu({ x: e.clientX, y: e.clientY, img }); }}
                   title="右键打开操作菜单"
@@ -1699,14 +1731,31 @@ export function Images({ images, loading, error, engineId, onRefresh, onImagesRe
                       className="rounded border-slate-300 text-blue-500 focus:ring-blue-500 pointer-events-none"
                     />
                   </td>
+                  {/* v1.53.10：同 digest 多 tag 折叠箭头。仅代表行且组内 >1 个 tag 时显示；展开行留出等宽空白对齐 */}
+                  <td className="w-8 px-0 py-3 text-center">
+                    {isRepresentative && hiddenCount > 0 ? (
+                      <button
+                        type="button"
+                        onClick={(e) => { e.stopPropagation(); toggleDigest(groupKey); }}
+                        className="inline-flex items-center justify-center w-6 h-6 rounded hover:bg-slate-200 text-slate-400 hover:text-slate-700 transition-colors"
+                        title={expanded ? `收起其余 ${hiddenCount} 个标签` : `展开其余 ${hiddenCount} 个标签`}
+                        aria-label={expanded ? "收起" : "展开"}
+                      >
+                        {expanded ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
+                      </button>
+                    ) : null}
+                  </td>
                   {visibleColumns.has("repository") && (
                     <td className="px-5 py-3 whitespace-nowrap">
                       <div className="flex items-center gap-2">
-                        <span
-                          className="text-sm font-mono text-slate-700"
-                          title={repoShown(img.repository) !== img.repository ? img.repository : undefined}
-                        >
-                          {repoShown(img.repository)}
+                        {/* 展开的同 digest 其余行：缩进 + 弱化颜色，与主行区分 */}
+                        <span className={isRepresentative ? "" : "pl-4 opacity-60"}>
+                          <span
+                            className="text-sm font-mono text-slate-700"
+                            title={repoShown(img.repository) !== img.repository ? img.repository : undefined}
+                          >
+                            {repoShown(img.repository)}
+                          </span>
                         </span>
                         {img.isDangling && <Tag text="悬空" color="amber" />}
                         {isLocked(img) && <Tag text="不被清理" color="purple" />}
