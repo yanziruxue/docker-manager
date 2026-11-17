@@ -6,7 +6,7 @@
  *      外网 URL、自托管卡片字段、图标留空、ID 唯一；
  *   ② 源码接线：右键菜单「添加到导航页」位于「详情」上方且仅导航页启用时出现、
  *      App 真实落盘回调（/api/nav-groups）、弹窗两级分区/分组与防误关 + 共享 Esc；
- *   ③ 进程级负向自检（3 类注入 → 子进程 exit 1 → 还原字节级一致）。
+ *   ③ 进程级负向自检（4 类注入 → 子进程 exit 1 → 还原字节级一致）。
  *
  * 运行：node scripts/check-container-add-nav.mjs （已接入 npm run test:gates）
  */
@@ -51,7 +51,7 @@ async function loadModule(rel) {
 }
 
 const mod = await loadModule("src/nav-from-container.ts");
-const { genNavAppId, deriveContainerWebuiPort, defaultNavFieldsFromContainer, buildNavAppFromContainer } = mod;
+const { genNavAppId, deriveContainerWebuiPort, defaultNavFieldsFromContainer, buildNavAppFromContainer, isContainerInNav } = mod;
 const containersSrc = read("src/pages/Containers.tsx");
 const appSrc = read("src/App.tsx");
 const modalSrc = read("src/components/AddToNavModal.tsx");
@@ -84,6 +84,28 @@ eq("公开/缩放默认值", [built.isPublic, built.iconZoom], [false, 100]);
 ok("默认生成的卡片 ID 格式正确", /^n[0-9a-z]+$/.test(buildNavAppFromContainer(base, defaultNavFieldsFromContainer(base)).id));
 ok("卡片 ID 不重复", genNavAppId() !== genNavAppId());
 
+console.log("\n== ①b 已加入导航页判定（名称 + URL 双判定，v1.53.9） ==");
+const navCard = (over) => ({
+  id: "n1", name: "Beszel", url: "https://beszel.example.com", lanUrl: ":8090",
+  kind: "self", ...over,
+});
+const zoneOf = (apps) => [{ id: "z1", name: "默认", groups: [{ id: "g1", name: "默认", apps }] }];
+const cTarget = { ...base, name: "beszel", webuiPort: "8090", webuiUrl: "https://beszel.example.com" };
+eq("空导航页 → 未添加", isContainerInNav(cTarget, []), false);
+eq("空 zones → 未添加", isContainerInNav(cTarget, null), false);
+eq("名称命中（忽略大小写）", isContainerInNav(cTarget, zoneOf([navCard({})])), true);
+eq("名称命中（首尾空白）", isContainerInNav(cTarget, zoneOf([navCard({ name: "  BESZEL  " })])), true);
+eq("仅改名称仍按 URL 命中", isContainerInNav(cTarget, zoneOf([navCard({ name: "监控面板", url: "https://beszel.example.com" })])), true);
+eq("仅改名称仍按内网端口命中", isContainerInNav(cTarget, zoneOf([navCard({ name: "监控面板", url: "", lanUrl: ":8090" })])), true);
+eq("备用外网地址命中", isContainerInNav(cTarget, zoneOf([navCard({ name: "其他", url: "", lanUrl: "", urlBackups: ["https://beszel.example.com"] })])), true);
+eq("名称/URL 都不命中 → 未添加", isContainerInNav(cTarget, zoneOf([navCard({ name: "grafana", url: "https://g.example.com", lanUrl: ":3000" })])), false);
+eq("空名称卡片不误命中空容器名", isContainerInNav({ ...base, name: "" }, zoneOf([navCard({ name: "" })])), false);
+eq("空 URL 不参与判定（不误命中）", isContainerInNav({ ...base, name: "beszel" }, zoneOf([navCard({ name: "其他", url: "", lanUrl: "" })])), false);
+eq("跨分区/分组仍能命中", isContainerInNav(cTarget, [
+  { id: "z0", name: "空区", groups: [{ id: "g0", name: "空组", apps: [] }] },
+  { id: "z1", name: "区1", groups: [{ id: "g1", name: "组1", apps: [navCard({ name: "BESZEL" })] }] },
+]), true);
+
 console.log("\n== ② 源码接线 ==");
 ok("容器页导入 AddToNavModal", /import \{ AddToNavModal \} from "\.\.\/components\/AddToNavModal"/.test(containersSrc));
 ok("容器页 Props 含 navEnabled / navZones / onAddToNav", /navEnabled\?: boolean/.test(containersSrc) && /navZones\?: NavZone\[\]/.test(containersSrc) && /onAddToNav\?: \(groupId: string, app: NavAppItem\) => Promise<void>/.test(containersSrc));
@@ -92,6 +114,8 @@ ok("右键菜单含「详情」", /label: "详情"/.test(containersSrc));
 ok("★「添加到导航页」位于「详情」上方", containersSrc.indexOf('label: "添加到导航页"') < containersSrc.indexOf('label: "详情"'));
 ok("★ 仅导航页启用时才渲染该入口", /\.\.\.\(navEnabled && onAddToNav/.test(containersSrc));
 ok("点击后按 id 取最新容器对象", /setAddToNavContainer\(target\)/.test(containersSrc));
+ok("★ 菜单项接 disabled（已在导航页置灰）", /disabled: contextContainerInNav/.test(containersSrc));
+ok("★ 置灰判定用 isContainerInNav + 当前容器 + navZones", /isContainerInNav\(target, navZones\)/.test(containersSrc) && /import \{ isContainerInNav \} from "\.\.\/nav-from-container"/.test(containersSrc));
 ok("弹窗挂载并接线", /<AddToNavModal/.test(containersSrc) && /zones=\{navZones\}/.test(containersSrc) && /onSave=\{onAddToNav\}/.test(containersSrc));
 ok("App 定义落盘回调", /const handleAddContainerToNav = useCallback\(/.test(appSrc) && /Promise<void>/.test(appSrc));
 ok("App 回调走 /api/nav-groups", /await saveNavGroupsApi\(next\)/.test(appSrc) && /setNavZones\(saved\)/.test(appSrc));
@@ -113,7 +137,7 @@ ok("纯函数模块标记自托管且图标留空", /kind: "self"/.test(pureSrc)
 ok("门禁已接入 test:containeraddnav", (pkg.scripts["test:containeraddnav"] || "").includes("check-container-add-nav.mjs"));
 ok("test:gates 已接入 test:containeraddnav", (pkg.scripts["test:gates"] || "").includes("test:containeraddnav"));
 
-console.log("\n== ③ 负向自检（进程级注入 3 类回归 → 重跑本门禁应 exit 1） ==");
+console.log("\n== ③ 负向自检（进程级注入 4 类回归 → 重跑本门禁应 exit 1） ==");
 if (!IS_CHILD) {
   const cases = [
     {
@@ -130,6 +154,11 @@ if (!IS_CHILD) {
       name: "注入容器卡片误存外链类型回归",
       rel: "src/nav-from-container.ts",
       inject: (s) => s.replace('kind: "self",', 'kind: "ext",'),
+    },
+    {
+      name: "注入已在导航页仍可重复添加回归",
+      rel: "src/pages/Containers.tsx",
+      inject: (s) => s.replace("disabled: contextContainerInNav,", "disabled: false,"),
     },
   ];
   for (const c of cases) {

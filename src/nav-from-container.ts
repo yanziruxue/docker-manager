@@ -2,7 +2,7 @@
  * 容器 → 导航页项目卡片的数据派生（v1.53.7）。
  * 纯函数模块（无 React / 无网络），供 AddToNavModal 与门禁真实执行共用。
  */
-import type { Container, NavAppItem } from "./types";
+import type { Container, NavAppItem, NavZone } from "./types";
 
 /** 生成导航项目 ID（与 NavAppModal 同规则） */
 export function genNavAppId(): string {
@@ -25,6 +25,30 @@ export function defaultNavFieldsFromContainer(c: Container): { name: string; lan
     lanUrl: port ? `:${port}` : "",
     url: c.webuiUrl || "",
   };
+}
+
+/**
+ * 判断容器是否已在导航页（v1.53.9）：名称 + URL 双判定，忽略大小写与首尾空白。
+ * - 名称命中：卡片名 == 容器名（与 AddToNavModal 的 nameTaken 同规则）；
+ * - URL 命中：卡片外网/内网地址（含备用）与容器预填地址一致，挡住「改了名字重复添加」。
+ * 空名称/空地址不参与判定，避免空串误命中。
+ */
+export function isContainerInNav(c: Container, zones: NavZone[]): boolean {
+  const norm = (v: unknown) => (typeof v === "string" ? v.trim().toLowerCase() : "");
+  const name = norm(c.name);
+  const fields = defaultNavFieldsFromContainer(c);
+  const urls = [fields.url, fields.lanUrl].map(norm).filter(Boolean);
+  for (const z of zones || []) {
+    for (const g of z.groups || []) {
+      for (const a of g.apps || []) {
+        if (name && norm(a.name) === name) return true;
+        if (!urls.length) continue;
+        const cardUrls = [a.url, a.lanUrl, ...(a.urlBackups || []), ...(a.lanBackups || [])].map(norm);
+        if (cardUrls.some((u) => u && urls.includes(u))) return true;
+      }
+    }
+  }
+  return false;
 }
 
 /**

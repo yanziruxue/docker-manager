@@ -56,6 +56,7 @@ import { transformLogs, shortImageRef } from "../transforms";
 import { addOpLog } from "../opLog";
 import { XTermTerminal } from "../components/XTermTerminal";
 import { AddToNavModal } from "../components/AddToNavModal";
+import { isContainerInNav } from "../nav-from-container";
 import { LineChart, type LineSeries } from "../components/LineChart";
 // v1.50.36 内外网 WebUI 分派：纯函数解析器 + 分区查询
 import {
@@ -135,6 +136,13 @@ export function Containers({ containers, onNavigate, onRefresh, loading, error, 
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number; containerId: string } | null>(null);
   /** v1.53.7：右键「添加到导航页」弹窗对应的容器（存快照，弹窗生命周期内不随列表刷新丢失） */
   const [addToNavContainer, setAddToNavContainer] = useState<Container | null>(null);
+
+  /** v1.53.9：右键目标容器已在导航页（名称或 URL 命中）→ 菜单项置灰禁止重复添加 */
+  const contextContainerInNav = useMemo(() => {
+    if (!contextMenu) return false;
+    const target = containers.find((c) => c.id === contextMenu.containerId);
+    return !!target && isContainerInNav(target, navZones);
+  }, [contextMenu, containers, navZones]);
 
   // 弹窗中始终使用最新的容器数据
   const activeContainer = useMemo(() => {
@@ -744,6 +752,8 @@ export function Containers({ containers, onNavigate, onRefresh, loading, error, 
               ? [{
                   label: "添加到导航页",
                   icon: <Plus size={14} />,
+                  /** v1.53.9：已在导航页 → 置灰（ContextMenu 内 disabled 拦截点击） */
+                  disabled: contextContainerInNav,
                   onClick: () => {
                     const target = containers.find((c) => c.id === contextMenu.containerId);
                     if (target) setAddToNavContainer(target);
