@@ -18,6 +18,22 @@
 
 ---
 
+## v1.53.14 — 2026-11-18（**main 分支 · 已构建**）
+
+### 变更：移除容器右键「添加到导航页」功能
+
+- **需求**：用户实机出现误报——容器未在导航页，右键「添加到导航页」却置灰（v1.53.9 的「名称 + URL 双判定」中 `:端口` 简写不含主机，不同机器同端口服务会互相撞车）。用户拍板：不修判定，**整体移除该功能**。
+- **已完成**：
+  - `src/pages/Containers.tsx`：右键菜单仅保留「详情」；移除 `addToNavContainer` state、`contextContainerInNav`、弹窗渲染、`navEnabled/navZones/onAddToNav` props 与相关 imports（`NavZone`/`NavAppItem`）。
+  - `src/App.tsx`：移除 `handleAddContainerToNav` 回调与 Containers 三项传参。
+  - **删除文件**：`src/components/AddToNavModal.tsx`、`src/nav-from-container.ts`（纯函数模块）、`scripts/check-container-add-nav.mjs`（门禁）。
+  - `package.json`：移除 `test:containeraddnav`，`test:gates` 27 → **26 组**。
+  - 导航页本体与「添加新项目弹窗」的容器列表选择功能**不受影响**（独立链路）。
+- **验证**：双 tsc 0 错；`test:gates` 26 组全绿（退出码 0）；SEA 四步出包 + SHA/ELF/版本锚点/包内字节硬核验通过。
+- **提交**：推 Gitea main（按惯例不建 tag、不发 Release）。
+
+---
+
 ## v1.53.13 — 2026-11-17（**main 分支 · 已构建**）
 
 ### 变更：列表页锁定表头默认开启（尊重用户显式关闭）
