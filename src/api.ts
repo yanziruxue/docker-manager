@@ -958,24 +958,24 @@ export interface StackTrashEntry {
   hasMeta: boolean;
 }
 
-/** 回收站条目列表 */
+/** 回收站条目列表（request 已解包 json.data，禁止再 .then(r => r.data) 双重解包 → undefined 导致白屏） */
 export function listStackTrashApi(engineId: string): Promise<StackTrashEntry[]> {
-  return request<{ success: boolean; data: StackTrashEntry[] }>(`/engines/${engineId}/stack-trash`, { method: "GET" }).then((r) => r.data);
+  return request<StackTrashEntry[]>(`/engines/${engineId}/stack-trash`, { method: "GET" });
 }
 
 /** 恢复回收站条目（同名冲突时服务端 409，reject 的 message 含提示） */
 export function restoreStackTrashApi(engineId: string, entry: string): Promise<string> {
-  return request<{ success: boolean; data: string }>(`/engines/${engineId}/stack-trash/${encodeURIComponent(entry)}/restore`, { method: "POST" }).then((r) => r.data);
+  return request<string>(`/engines/${engineId}/stack-trash/${encodeURIComponent(entry)}/restore`, { method: "POST" });
 }
 
 /** 彻底删除单个回收站条目 */
 export function removeStackTrashApi(engineId: string, entry: string): Promise<string> {
-  return request<{ success: boolean; data: string }>(`/engines/${engineId}/stack-trash/${encodeURIComponent(entry)}`, { method: "DELETE" }).then((r) => r.data);
+  return request<string>(`/engines/${engineId}/stack-trash/${encodeURIComponent(entry)}`, { method: "DELETE" });
 }
 
 /** 清空回收站 */
 export function emptyStackTrashApi(engineId: string): Promise<string> {
-  return request<{ success: boolean; data: string }>(`/engines/${engineId}/stack-trash/empty`, { method: "POST" }).then((r) => r.data);
+  return request<string>(`/engines/${engineId}/stack-trash/empty`, { method: "POST" });
 }
 
 /** 保存堆栈 compose 文件 */

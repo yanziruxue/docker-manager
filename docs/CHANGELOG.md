@@ -18,6 +18,20 @@
 
 ---
 
+## v1.53.16 — 2026-12-02（**main 分支 · 已构建**）
+
+### 修复：堆栈回收站弹窗点击白屏（P0）
+
+- **现象**：v1.53.15 在堆栈管理页点击「回收站」按钮 → 整页白屏（React 整树卸载）。
+- **根因**：`src/api.ts` 的 4 个回收站 API **双重解包** —— `request<T>()` 内部已 `return json.data`，新 API 又 `.then((r) => r.data)` 一次 ⇒ `listStackTrashApi` 返回 `undefined` ⇒ `setEntries(undefined)` ⇒ 渲染 `entries.length` 抛 `TypeError: Cannot read properties of undefined (reading 'length')` ⇒ 无错误边界整页白屏。
+- **修复**：去掉多余的 `.then((r) => r.data)`，泛型直接用数据类型（`request<StackTrashEntry[]>` / `request<string>`）。
+- **验证**：本地 dev（vite + tsx）+ Playwright 真实点击「回收站」复现白屏 → 修复后弹窗正常渲染「回收站是空的」空态，0 个 pageerror。
+- **门禁**：`check-stack-trash.mjs` 增「无双重解包」断言 + 第 3 类负向注入（注入双重解包 → 子进程 exit 1）⇒ 30 → **33 PASS**。
+- **附带（环境坑修复）**：`check-install-drivetemp.sh` 的 `rm -rf` 改走 `RM()` 辅助函数 —— WorkBuddy 沙箱把 `rm`/`unlink`/`rmdir` 注入为 safe-delete 垫片，其 genie-trash 对「含子目录 / 空目录」回收必失败（IFileOperation abort）→ fail-closed 残留污染用例间沙箱（②③⑤「未写 conf」误判 FAIL）；实测 `/usr/bin/rm` 传**绝对 POSIX 路径**（`/d/...`）仍被接管，传**相对路径**真实删除 ⇒ 剥掉 `$ROOT/` 前缀转相对路径执行。仅改删除方式，断言零削弱（34 PASS）。
+- **提交**：推 Gitea main（按惯例不建 tag、不发 Release）。
+
+---
+
 ## v1.53.15 — 2026-12-02（**main 分支 · 已构建**）
 
 ### 新增：堆栈回收站

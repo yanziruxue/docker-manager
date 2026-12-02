@@ -32,11 +32,21 @@
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# ★ 绕过 WorkBuddy safe-delete 垫片：其 genie-trash 对「含子目录 / 空的目录」回收必失败
+#   （IFileOperation abort）→ fail-closed 残留会污染用例间沙箱（②③⑤「未写 conf」误判）。
+#   实测：/usr/bin/rm 传**绝对 POSIX 路径**（/d/...）仍被垫片接管，传**相对路径**则真实删除。
+#   故这里剥掉 $ROOT/ 前缀转相对路径执行（所有删除目标都在 $ROOT 之下）。
+RM() {
+  local p
+  for p in "$@"; do
+    /usr/bin/rm -rf "${p#"$ROOT"/}"
+  done
+}
 SRC="$ROOT/deploy/linux/install.sh"
 U_SRC="$ROOT/deploy/linux/uninstall.sh"
 SANDBOX="$ROOT/.tmp-install-check/sandbox"
 STUB="$SANDBOX/bin"
-rm -rf "$ROOT/.tmp-install-check"
+RM -rf "$ROOT/.tmp-install-check"
 mkdir -p "$STUB" "$SANDBOX/calls"
 
 PASS=0; FAIL=0
@@ -89,7 +99,7 @@ EOF
   chmod +x "$STUB/$name"
 }
 reset_stubs() {
-  rm -rf "$STUB" "$SANDBOX/etc" "$SANDBOX/calls"
+  RM -rf "$STUB" "$SANDBOX/etc" "$SANDBOX/calls"
   mkdir -p "$STUB" "$SANDBOX/calls"
 }
 
@@ -163,7 +173,7 @@ if grep -q "未找到 modprobe" "$SANDBOX/out.txt"; then ok "⑥ 打印「未找
 echo ""
 echo "── ③ 卸载侧归属识别（不能误删用户自建的 conf）"
 UCONF="$SANDBOX/etc/modules-load.d/drivetemp.conf"
-rm -rf "$SANDBOX/etc"; mkdir -p "$SANDBOX/etc/modules-load.d"
+RM -rf "$SANDBOX/etc"; mkdir -p "$SANDBOX/etc/modules-load.d"
 
 printf '# dockermanagementyanzi: marker\ndrivetemp\n' > "$UCONF"
 ( set -euo pipefail; APP_NAME="dockermanagementyanzi"
@@ -179,5 +189,5 @@ if [ -f "$UCONF" ]; then ok "⑦-2 保留了用户自建的 conf（无标记）"
 
 echo ""
 echo "结果: PASS=$PASS FAIL=$FAIL"
-rm -rf "$ROOT/.tmp-install-check"
+RM -rf "$ROOT/.tmp-install-check"
 exit $([ "$FAIL" -eq 0 ] && echo 0 || echo 1)

@@ -8,7 +8,7 @@
  *   ② 源码接线锚点：removeStack 前置运行容器检查 + 移入回收站（不再 rmSync 主路径）、
  *      tcp 引擎维持原行为、恢复冲突拒绝、4 个 API 路由、恢复重名 getStacks 比对、
  *      前端弹窗铁律（useEscapeClose / 遮罩零点击 / 二次确认）、工具栏按钮位置；
- *   ③ 进程级负向自检（2 类注入 → 子进程 exit 1 → 还原）。
+ *   ③ 进程级负向自检（3 类注入 → 子进程 exit 1 → 还原）。
  *
  * 环境变量：STACK_TRASH_GATE_NEGATIVE_CHILD=1 时作为负向自检子进程，仅跑 ①② 段。
  *
@@ -96,6 +96,12 @@ ok("api.ts 封装 4 个回收站 API",
   ["listStackTrashApi", "restoreStackTrashApi", "removeStackTrashApi", "emptyStackTrashApi"]
     .every((fn) => new RegExp(`export function ${fn}`).test(apiSrc)));
 
+// v1.53.16 白屏修复回归锚点：request<T> 已解包 json.data（见 api.ts request 尾部 return json.data），
+// 回收站 API 若再 .then((r) => r.data) 双重解包，listStackTrashApi 返回 undefined →
+// setEntries(undefined) → 渲染 entries.length 抛 TypeError → React 整树卸载 → 整页白屏。
+ok("api.ts 回收站 API 无双重解包（再取 .data 即 undefined → 白屏）",
+  !/request<[^>]*>\(`\/engines\/\$\{engineId\}\/stack-trash`[\s\S]{0,120}\.then\(\(r\) => r\.data\)/.test(apiSrc));
+
 ok("Stacks.tsx 回收站按钮位于「新建堆栈」按钮左侧（工具栏 JSX 源码顺序）",
   /<Trash2 size=\{14\} \/> 回收站/.test(stacksSrc)
     && stacksSrc.indexOf("回收站</") < stacksSrc.indexOf("setCreateMode(true)")
@@ -136,6 +142,14 @@ const NEGATIVES = [
       "$1",
     ),
   },
+  {
+    name: "注入 listStackTrashApi 双重解包（v1.53.15 白屏根因回归）",
+    file: "src/api.ts",
+    inject: (s) => s.replace(
+      'return request<StackTrashEntry[]>(`/engines/${engineId}/stack-trash`, { method: "GET" });',
+      'return request<{ success: boolean; data: StackTrashEntry[] }>(`/engines/${engineId}/stack-trash`, { method: "GET" }).then((r) => r.data);',
+    ),
+  },
 ];
 
 function runNegative(neg) {
@@ -164,9 +178,10 @@ if (!IS_CHILD) {
     const r = runNegative(neg);
     ok(`负向检出：${neg.name}`, r.detected);
   }
-  // 还原核验：finally 已还原，确认两个文件恢复到含功能代码的原始状态
+  // 还原核验：finally 已还原，确认文件恢复到含功能代码的原始状态
   ok("负向注入已还原：docker.ts 含 moveToTrash", /moveToTrash\(engine, stackName, cwd\)/.test(read("server/docker.ts")));
   ok("负向注入已还原：index.ts 含 getStacks 恢复比对", /getStacks\(engine\)[\s\S]{0,300}409/.test(read("server/index.ts")));
+  ok("负向注入已还原：api.ts listStackTrashApi 为修复后形态", /request<StackTrashEntry\[\]>\(`\/engines\/\$\{engineId\}\/stack-trash`, \{ method: "GET" \}\);/.test(read("src/api.ts")));
 }
 
 console.log(`\n结果: PASS=${pass} FAIL=${fail}`);
