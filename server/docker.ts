@@ -10,6 +10,7 @@ import type { DockerEngine } from "./engines.js";
 import { COMPOSE_DIR } from "./paths.js";
 import { getSettings } from "./settings.js";
 import { getImageLocks, isImageLocked, pruneStaleLocks, normalizeId, type ImageLock } from "./image-locks.js";
+import { moveToTrash, countRunningStackContainers } from "./stack-trash.js";
 import { notify, markManualContainerOp, markManualStackOp } from "./notify.js";
 import { resolveBackupDir, backupFilePath, runTar, copyTree, BACKUP_NAME_PREFIX, tsCompact } from "./backup.js";
 import { zipDirectory, extractZip } from "./zip.js";
@@ -28,7 +29,8 @@ function joinPath(engine: DockerEngine, ...segments: string[]): string {
 }
 
 /** 同步执行命令，避免 execSync 在 Windows 上 /bin/sh ENOENT */
-function run(cmd: string, args: string[], options: { cwd?: string; timeout?: number; env?: NodeJS.ProcessEnv; input?: string } = {}): string {
+/** 同步执行本地命令，返回 stdout（stack-trash.ts 复用） */
+export function run(cmd: string, args: string[], options: { cwd?: string; timeout?: number; env?: NodeJS.ProcessEnv; input?: string } = {}): string {
   const result = spawnSync(cmd, args, {
     ...options,
     encoding: "utf-8",
@@ -198,9 +200,9 @@ function buildSshArgs(engine: DockerEngine): string[] {
 }
 
 /**
- * 通过 SSH 远程执行命令，返回 stdout
+ * 通过 SSH 远程执行命令，返回 stdout（stack-trash.ts 复用）
  */
-function sshExec(engine: DockerEngine, remoteCmd: string, options: { timeout?: number } = {}): string {
+export function sshExec(engine: DockerEngine, remoteCmd: string, options: { timeout?: number } = {}): string {
   const sshArgs = buildSshArgs(engine);
   // 用 sh -c 包裹，确保远端 shell 解释管道/通配符等
   return run("ssh", [...sshArgs, "sh", "-c", remoteCmd], { timeout: options.timeout || 10000 });
@@ -2270,7 +2272,10 @@ export async function stackActionStream(
 }
 
 /**
- * 删除堆栈：docker compose down -v + 删除文件
+ * 删除堆栈（v1.53.15 起进回收站）：
+ * 1. 前置检查——堆栈仍有运行中容器时拒绝（提示先 down，用户拍板语义）；
+ * 2. docker compose down（可选 -v，清理容器/网络，失败不阻断）；
+ * 3. 堆栈目录移入回收站（socket/ssh 引擎），不再直接 rmSync。
  */
 export async function removeStack(
   engine: DockerEngine,
@@ -2278,6 +2283,14 @@ export async function removeStack(
   removeVolumes: boolean = false,
   removeFiles: boolean = true
 ): Promise<string> {
+  // 前置检查：运行中容器 > 0 时拒绝删除（回收站内堆栈必须无运行容器）
+  if (removeFiles) {
+    const runningCount = countRunningStackContainers(engine, stackName);
+    if (runningCount > 0) {
+      throw new Error(`堆栈「${stackName}」仍有 ${runningCount} 个运行中容器，请先关闭堆栈（down）再删除`);
+    }
+  }
+
   const cwd = findStackDir(engine, stackName);
   const { cmd: composeCmd, baseArgs: composeBase } = getComposeCmd();
 
@@ -2296,13 +2309,17 @@ export async function removeStack(
     console.warn(`compose down 警告：${detail.slice(0, 200)}`);
   }
 
-  // 删除堆栈目录
+  // 移入回收站（v1.53.15：不再 rmSync；tcp 引擎无文件通道，维持原删除行为）
   if (removeFiles && fs.existsSync(cwd)) {
-    try {
-      fs.rmSync(cwd, { recursive: true, force: true });
-      chunks.push("已删除堆栈目录");
-    } catch (e: any) {
-      chunks.push(`删除目录失败：${(e as Error).message || e}`);
+    if (engine.connectionType === "tcp") {
+      try {
+        fs.rmSync(cwd, { recursive: true, force: true });
+        chunks.push("已删除堆栈目录（tcp 引擎不支持回收站）");
+      } catch (e: any) {
+        chunks.push(`删除目录失败：${(e as Error).message || e}`);
+      }
+    } else {
+      chunks.push(moveToTrash(engine, stackName, cwd));
     }
   }
 

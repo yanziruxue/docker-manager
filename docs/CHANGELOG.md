@@ -18,6 +18,26 @@
 
 ---
 
+## v1.53.15 — 2026-12-02（**main 分支 · 已构建**）
+
+### 新增：堆栈回收站
+
+- **需求**：删除堆栈先进回收站；回收站可恢复或彻底删除、可整体清空；入口在堆栈管理页「新建堆栈」左侧；清空与删除二次确认；恢复前检查同名堆栈，冲突时提示用户先处理。
+- **语义口径（用户拍板）**：堆栈仍有运行中容器时**拒绝删除**并提示先关闭（down）；回收站内堆栈无运行容器，恢复 = 纯目录移动，无 orphan 风险。
+- **服务端**：
+  - 新建 `server/stack-trash.ts`（回收站主模块）+ `server/stack-trash-shared.ts`（零依赖纯函数，供门禁真实执行）。
+  - 回收站位置：本地引擎 `COMPOSE_DIR/.trash/`；SSH 引擎远端固定锚 `$HOME/.dsm-stack-trash/`；tcp 引擎不支持（维持原删除行为）。
+  - 条目名 `<堆栈名>__<yyyyMMddHHmmss>`；条目内写 `.trash-meta.json`（name/originalPath/deletedAt），恢复精确移回原路径。
+  - `removeStack` 改造：前置运行容器检查（拒绝）→ compose down → 目录 mv 入回收站（不再 rmSync）。
+  - 新增 4 个 API：`GET /stack-trash`、`POST /stack-trash/:entry/restore`（恢复前 `getStacks` 同名比对 → 409）、`DELETE /stack-trash/:entry`、`POST /stack-trash/empty`。
+- **前端**：
+  - 新建 `src/components/StackTrashModal.tsx`：条目列表（名称 + 删除时间）、恢复（冲突 409 行内红字提示，弹窗不关闭）、彻底删除单个、清空——删除/清空均 ConfirmDialog 二次确认；`useEscapeClose` 共享栈 + 遮罩零点击（弹窗铁律）。
+  - `Stacks.tsx`：「新建堆栈」左侧加「回收站」按钮；删除确认文案改「删除后堆栈文件进入回收站…删除前请先关闭堆栈（down）」。
+- **门禁**：新建 `check-stack-trash.mjs`（30 PASS / 0 FAIL，含 2 类负向注入）；`test:gates` 26 → **27 组**。
+- **提交**：推 Gitea main（按惯例不建 tag、不发 Release）。
+
+---
+
 ## v1.53.14 — 2026-11-18（**main 分支 · 已构建**）
 
 ### 变更：移除容器右键「添加到导航页」功能

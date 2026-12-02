@@ -69,6 +69,7 @@ import { addOpLog } from "../opLog";
 import { StatusBadge, Tag } from "../components/Badge";
 import { ContextMenu, type MenuItem } from "../components/ContextMenu";
 import { Modal, ConfirmDialog } from "../components/Modal";
+import { StackTrashModal } from "../components/StackTrashModal";
 import { CmdOutputModal, useCmdOutput } from "../components/CmdOutputModal";
 import { IconButton, EmptyState, FormField, Input, Select, SortableTh } from "../components/UI";
 import { TagGroup, TagSelect } from "../components/TagPicker";
@@ -440,6 +441,8 @@ export function Stacks({ stacks, loading, error, engineId, onRefresh, menuLangua
   };
   const [logStack, setLogStack] = useState<Stack | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<{ id: string; name: string } | null>(null);
+  /** v1.53.15：堆栈回收站弹窗开关 */
+  const [showTrash, setShowTrash] = useState(false);
   /**
    * 堆栈操作的命令输出弹窗（tail 文本形式）。
    * 启动/停止/重启/拉取/构建等操作执行完后统一在此展示 compose 的完整输出，
@@ -822,6 +825,14 @@ export function Stacks({ stacks, loading, error, engineId, onRefresh, menuLangua
               </div>
             )}
           </div>
+          {/* v1.53.15：回收站入口（用户指定：「新建堆栈」列左边） */}
+          <button
+            onClick={() => setShowTrash(true)}
+            className="flex items-center gap-1.5 px-3 py-2 text-sm text-slate-600 border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors"
+            title="已删除堆栈的回收站：可恢复或彻底清除"
+          >
+            <Trash2 size={14} /> 回收站
+          </button>
           <button onClick={() => setCreateMode(true)} className="flex items-center gap-1.5 px-3 py-2 text-sm text-white bg-blue-500 rounded-lg hover:bg-blue-600 transition-colors">
             <Plus size={14} /> 新建堆栈
           </button>
@@ -999,18 +1010,27 @@ export function Stacks({ stacks, loading, error, engineId, onRefresh, menuLangua
       {/* Command Output Modal（启动/停止/重启/拉取/构建/删除/备份/批量 的 tail 文本输出，统一复用） */}
       <CmdOutputModal data={cmdOutput} onClose={closeOutput} />
 
-      {/* Delete Confirmation */}
+      {/* Delete Confirmation（v1.53.15：删除进回收站，可恢复） */}
       <ConfirmDialog
         open={!!confirmDelete}
         onClose={() => { setConfirmDelete(null); setDeleteError(null); }}
         onConfirm={() => confirmDelete && handleDeleteStack(confirmDelete.name, false)}
         title="删除堆栈"
-        message={`确定要删除堆栈 "${confirmDelete?.name}" 吗？可选择是否同时删除关联的 volume、network 和镜像。此操作不可撤销。`}
+        message={`确定要删除堆栈 "${confirmDelete?.name}" 吗？删除前请先关闭堆栈（down）；删除后堆栈文件进入回收站，可在回收站中恢复或彻底清除。`}
         confirmText={deleting ? "删除中..." : "删除"}
         danger
         loading={deleting}
         errorMessage={deleteError}
       />
+
+      {/* v1.53.15：堆栈回收站弹窗 */}
+      {showTrash && engineId && (
+        <StackTrashModal
+          engineId={engineId}
+          onClose={() => setShowTrash(false)}
+          onRestored={onRefresh}
+        />
+      )}
     </div>
   );
 }

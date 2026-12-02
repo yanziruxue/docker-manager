@@ -71,6 +71,7 @@ import {
   editNetwork,
   getThermalStatus,
 } from "./docker.js";
+import { listTrashEntries, restoreTrashEntry, removeTrashEntry, emptyTrash, parseTrashEntry } from "./stack-trash.js";
 import { getImageLocks, setImageLock } from "./image-locks.js";
 import { createFullBackup, restoreFullBackup, restoreUploadedBackup, exportConfigArchive, listBackupFiles, deleteBackupFile, backupFilePath, migrateLegacyBackups } from "./backup.js";
 import { getSettings, saveSettings, redactSettings, secretsAreEncrypted } from "./settings.js";
@@ -1002,6 +1003,70 @@ app.delete("/api/engines/:id/stacks/:name", async (req, res) => {
     res.json({ success: true, data: output });
   } catch (err: any) {
     res.status(500).json({ success: false, error: err.message || "删除失败" });
+  }
+});
+
+// ============ 堆栈回收站 API（v1.53.15）============
+
+/** 回收站条目列表 */
+app.get("/api/engines/:id/stack-trash", (req, res) => {
+  const engine = getEngine(req.params.id);
+  if (!engine) { res.status(404).json({ success: false, error: "引擎不存在" }); return; }
+  try {
+    res.json({ success: true, data: listTrashEntries(engine) });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err.message || "读取回收站失败" });
+  }
+});
+
+/** 恢复回收站条目到原路径（重名冲突 409，前端提示用户处理后再恢复） */
+app.post("/api/engines/:id/stack-trash/:entry/restore", async (req, res) => {
+  const engine = getEngine(req.params.id);
+  if (!engine) { res.status(404).json({ success: false, error: "引擎不存在" }); return; }
+  try {
+    // v1.53.15：恢复前检查是否已有同名堆栈（按容器 label 聚合的堆栈名单），有则提示用户处理
+    const entry = req.params.entry;
+    const parsed = parseTrashEntry(entry);
+    if (!parsed) { res.status(400).json({ success: false, error: `回收站条目名非法：${entry}` }); return; }
+    const stacks = await getStacks(engine);
+    const hit = (stacks || []).find((s: any) => s.name === parsed.name);
+    if (hit) {
+      res.status(409).json({
+        success: false,
+        error: `已存在同名堆栈「${parsed.name}」，无法恢复。请先重命名或删除现有堆栈后再恢复`,
+      });
+      return;
+    }
+    const output = restoreTrashEntry(engine, entry);
+    res.json({ success: true, data: output });
+  } catch (err: any) {
+    const msg = err.message || "恢复失败";
+    const conflict = msg.includes("已存在") || msg.includes("恢复目标");
+    res.status(conflict ? 409 : 500).json({ success: false, error: msg });
+  }
+});
+
+/** 彻底删除单个回收站条目（前端二次确认） */
+app.delete("/api/engines/:id/stack-trash/:entry", (req, res) => {
+  const engine = getEngine(req.params.id);
+  if (!engine) { res.status(404).json({ success: false, error: "引擎不存在" }); return; }
+  try {
+    const output = removeTrashEntry(engine, req.params.entry);
+    res.json({ success: true, data: output });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err.message || "删除失败" });
+  }
+});
+
+/** 清空回收站（前端二次确认） */
+app.post("/api/engines/:id/stack-trash/empty", (req, res) => {
+  const engine = getEngine(req.params.id);
+  if (!engine) { res.status(404).json({ success: false, error: "引擎不存在" }); return; }
+  try {
+    const output = emptyTrash(engine);
+    res.json({ success: true, data: output });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err.message || "清空失败" });
   }
 });
 

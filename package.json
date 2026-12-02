@@ -1,6 +1,6 @@
 {
   "name": "docker-stack-manager",
-  "version": "1.53.14",
+  "version": "1.53.15",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -30,7 +30,8 @@
     "test:imagegroup": "node scripts/check-image-group.mjs",
     "test:imageassoc": "node scripts/check-image-association.mjs",
     "test:stickyheader": "node scripts/check-sticky-header.mjs",
-    "test:gates": "npm run lint:hooks && npm run lint:notify && npm run test:secrets && npm run test:logs && npm run test:auth && npm run test:restart && npm run test:thermal && npm run test:install && npm run test:service && npm run test:backup && npm run test:logpack && npm run test:netiface && npm run test:diskselect && npm run test:imagerepo && npm run test:notifclear && npm run test:cpuload && npm run test:logdemux && npm run test:stackcreate && npm run test:customicons && npm run test:imageprune && npm run test:imagegroup && npm run test:imageassoc && npm run test:stickyheader && npm run test:webuizone && npm run test:nav && npm run test:sessionidle",
+    "test:stacktrash": "node scripts/check-stack-trash.mjs",
+    "test:gates": "npm run lint:hooks && npm run lint:notify && npm run test:secrets && npm run test:logs && npm run test:auth && npm run test:restart && npm run test:thermal && npm run test:install && npm run test:service && npm run test:backup && npm run test:logpack && npm run test:netiface && npm run test:diskselect && npm run test:imagerepo && npm run test:notifclear && npm run test:cpuload && npm run test:logdemux && npm run test:stackcreate && npm run test:customicons && npm run test:imageprune && npm run test:imagegroup && npm run test:imageassoc && npm run test:stickyheader && npm run test:stacktrash && npm run test:webuizone && npm run test:nav && npm run test:sessionidle",
     "build:frontend": "node scripts/check-hooks.mjs && vite build",
     "build:server": "tsc -p server/tsconfig.json",
     "build:binary": "vite build && node scripts/build-binary.mjs",

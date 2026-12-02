@@ -948,6 +948,36 @@ export function removeStackApi(engineId: string, stackName: string, removeVolume
   return request<string>(`/engines/${engineId}/stacks/${encodeURIComponent(stackName)}${qs ? `?${qs}` : ""}`, { method: "DELETE" });
 }
 
+// ============ 堆栈回收站（v1.53.15）============
+
+/** 回收站条目（与 server/stack-trash.ts#TrashEntry 对齐） */
+export interface StackTrashEntry {
+  entry: string;
+  name: string;
+  deletedAt: string;
+  hasMeta: boolean;
+}
+
+/** 回收站条目列表 */
+export function listStackTrashApi(engineId: string): Promise<StackTrashEntry[]> {
+  return request<{ success: boolean; data: StackTrashEntry[] }>(`/engines/${engineId}/stack-trash`, { method: "GET" }).then((r) => r.data);
+}
+
+/** 恢复回收站条目（同名冲突时服务端 409，reject 的 message 含提示） */
+export function restoreStackTrashApi(engineId: string, entry: string): Promise<string> {
+  return request<{ success: boolean; data: string }>(`/engines/${engineId}/stack-trash/${encodeURIComponent(entry)}/restore`, { method: "POST" }).then((r) => r.data);
+}
+
+/** 彻底删除单个回收站条目 */
+export function removeStackTrashApi(engineId: string, entry: string): Promise<string> {
+  return request<{ success: boolean; data: string }>(`/engines/${engineId}/stack-trash/${encodeURIComponent(entry)}`, { method: "DELETE" }).then((r) => r.data);
+}
+
+/** 清空回收站 */
+export function emptyStackTrashApi(engineId: string): Promise<string> {
+  return request<{ success: boolean; data: string }>(`/engines/${engineId}/stack-trash/empty`, { method: "POST" }).then((r) => r.data);
+}
+
 /** 保存堆栈 compose 文件 */
 export function saveStackComposeApi(engineId: string, stackName: string, composeContent: string): Promise<void> {
   return request<void>(`/engines/${engineId}/stacks/${encodeURIComponent(stackName)}/compose`, {
