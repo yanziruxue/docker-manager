@@ -18,6 +18,17 @@
 
 ---
 
+## v1.53.17 — 2026-12-08（**main 分支 · 已构建**）
+
+### 新增：容器右键菜单「打开 WebUI」
+
+- **需求**：容器管理页行右键菜单增加「打开 WebUI」，直达该容器 WebUI。
+- **实现**：`src/pages/Containers.tsx` 右键菜单加「打开 WebUI」项（置于「详情」上方），复用 v1.50.36 既有链路 —— `openContainerWebui` + `resolveWebuiUrl`（内网 = 地址栏 + LABELS 端口；外网 = LABELS URL；自动按服务端分区），与列表行内 WebUI 按钮 / 详情页按钮完全同口径。
+- **置灰口径**：未配置 WebUI（LABELS 页无端口/URL）时菜单项 disabled，与行内按钮一致。
+- **提交**：推 Gitea main（按惯例不建 tag、不发 Release）。
+
+---
+
 ## v1.53.16 — 2026-12-02（**main 分支 · 已构建**）
 
 ### 修复：堆栈回收站弹窗点击白屏（P0）

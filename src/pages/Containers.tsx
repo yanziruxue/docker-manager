@@ -728,12 +728,25 @@ export function Containers({ containers, onNavigate, onRefresh, loading, error, 
         danger
       />
 
-      {/* v1.50.27：容器行右键菜单（v1.53.14：移除「添加到导航页」，仅保留「详情」） */}
+      {/* v1.50.27：容器行右键菜单（v1.53.14：移除「添加到导航页」；v1.53.17：加「打开 WebUI」） */}
       {contextMenu && (
         <ContextMenu
           x={contextMenu.x}
           y={contextMenu.y}
           items={[
+            {
+              label: "打开 WebUI",
+              icon: <Globe size={14} />,
+              // 与行内 WebUI 按钮同口径：解析为空（未配置 LABELS WebUI）时置灰
+              disabled: (() => {
+                const target = containers.find((c) => c.id === contextMenu.containerId);
+                return !target || !resolveWebuiUrl(target, zoneMode, zone, { protocol: window.location.protocol, hostname: window.location.hostname });
+              })(),
+              onClick: () => {
+                const target = containers.find((c) => c.id === contextMenu.containerId);
+                if (target) openContainerWebui(target);
+              },
+            },
             {
               label: "详情",
               icon: <Search size={14} />,
