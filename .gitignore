@@ -58,3 +58,6 @@ yanzi_Dashboard/
 # ===== vite dev 残留 =====
 vite.config.ts.timestamp-*.mjs
 .gate-nav-*
+
+# FlatNas 参考源码（第三方 972MB，仅本地参考，绝不入库）
+/FlatNas/

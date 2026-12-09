@@ -1086,6 +1086,12 @@ export interface NavPageSettings {
   calendarEnabled?: boolean;
   /** v1.57.0 待办/备忘录部件开关（默认关；数据服务端落盘，多端拉取一致） */
   todoEnabled?: boolean;
+  /** v1.58.0 纯色背景色（FlatNas solidBackgroundColor）：设置后且无壁纸时整页纯色（优先级 壁纸 > 纯色 > 默认渐变） */
+  solidBgColor?: string;
+  /** v1.58.0 卡片悬停效果四档（FlatNas hoverEffect）：scale=缩放（默认）/lift=上浮/glow=发光/none=无 */
+  hoverEffect?: "none" | "scale" | "lift" | "glow";
+  /** v1.58.0 顶栏布局（FlatNas 标准/反转）：reversed = 分区标签条与工具条左右互换 */
+  topBarLayout?: "standard" | "reversed";
   /** 环境天气效果 */
   weather?: NavWeather;
   /** 白昼模式 */

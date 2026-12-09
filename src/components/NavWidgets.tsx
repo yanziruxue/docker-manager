@@ -37,30 +37,37 @@ export function NavSearchBar({ engines, onQuery, editMode }: { engines: NavSearc
     if (!s || !engine) return;
     window.open(engine.url.replace("%s", encodeURIComponent(s)), "_blank", "noopener");
   };
+  // v1.58.0 视觉对齐 FlatNas 搜索栏（GridPanel 2820）：居中胶囊 mx-auto rounded-full bg-white/90
+  // backdrop-blur-md border-white/40 p-1 shadow-lg hover:shadow-xl；引擎为胶囊内圆片按钮
   return (
-    <div className="flex items-center gap-2 flex-wrap mb-4">
-      {list.map((e) => (
-        <button
-          key={e.id}
-          type="button"
-          onClick={() => setEngineId(e.id)}
-          className={`px-3 py-1 rounded-full text-[12px] font-medium transition-all ${
-            e.id === engine?.id ? "bg-white/85 text-fuchsia-600 shadow-sm" : "bg-white/55 text-slate-600 hover:bg-white/80"
-          }`}
-          title={`切换到 ${e.name}`}
-        >
-          {e.name}
-        </button>
-      ))}
-      <div className="flex items-center flex-1 min-w-[220px] max-w-xl bg-white/85 rounded-full px-3 py-1.5 shadow-sm backdrop-blur-sm">
+    <div className="flex justify-center mb-4">
+      <div className="flex items-center gap-1 max-w-2xl w-full shadow-lg hover:shadow-xl transition-shadow rounded-full bg-white/90 backdrop-blur-md border border-white/40 p-1 pr-2">
+        {list.map((e) => (
+          <button
+            key={e.id}
+            type="button"
+            onClick={() => setEngineId(e.id)}
+            className={`px-2.5 py-1 rounded-full text-[12px] font-medium transition-all flex-shrink-0 ${
+              e.id === engine?.id ? "bg-fuchsia-500 text-white shadow-sm" : "text-slate-500 hover:bg-slate-100"
+            }`}
+            title={`切换到 ${e.name}`}
+          >
+            {e.name}
+          </button>
+        ))}
         <input
           value={q}
           onChange={(e) => { setQ(e.target.value); onQuery(e.target.value); }}
           onKeyDown={(e) => { if (e.key === "Enter") submit(); }}
           placeholder={editMode ? "搜索跳转（编辑态不过滤卡片）" : "搜索网页，或输入文字过滤下方卡片…"}
-          className="flex-1 min-w-0 bg-transparent outline-none text-[13px] text-slate-700 placeholder:text-slate-400"
+          className="flex-1 min-w-0 bg-transparent outline-none text-[13px] text-slate-700 placeholder:text-slate-400 px-2"
         />
-        <button type="button" onClick={submit} className="p-1 text-fuchsia-600 hover:text-fuchsia-700 flex-shrink-0" title="搜索">
+        <button
+          type="button"
+          onClick={submit}
+          className="w-8 h-8 rounded-full bg-fuchsia-500 text-white flex items-center justify-center hover:bg-fuchsia-600 flex-shrink-0 shadow-sm"
+          title="搜索"
+        >
           <Search size={15} />
         </button>
       </div>

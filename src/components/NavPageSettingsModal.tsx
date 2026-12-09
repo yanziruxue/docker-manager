@@ -124,6 +124,9 @@ export function NavPageSettingsModal({
     visitorStatsEnabled: initial.visitorStatsEnabled ?? false,
     calendarEnabled: initial.calendarEnabled ?? false,
     todoEnabled: initial.todoEnabled ?? false,
+    solidBgColor: initial.solidBgColor || "",
+    hoverEffect: initial.hoverEffect || "scale",
+    topBarLayout: initial.topBarLayout || "standard",
     weather: initial.weather || "none",
     theme: initial.theme || "auto",
     navNetworkMode: initial.navNetworkMode || "auto",
@@ -315,6 +318,61 @@ export function NavPageSettingsModal({
             )}
             <p className="text-[11px] text-slate-400 leading-relaxed">
               一栏页 = 现有布局，当前分区分组从上到下全部展示；按组分页 = 每个分组独占一页，底部翻页条 + 键盘 ←/→ 切换。
+            </p>
+          </section>
+
+          {/* ===== v1.58.0 视觉样式（照搬 FlatNas GridPanel）：纯色背景 / 悬停效果 / 顶栏反转 ===== */}
+          <section className="rounded-xl border border-slate-100 bg-slate-50/60 p-3 space-y-2">
+            <p className="text-xs font-medium text-slate-600">视觉样式（对齐 FlatNas）</p>
+            <div className="flex items-center gap-2">
+              <span className="text-[12px] text-slate-500 w-16 flex-shrink-0">纯色背景</span>
+              <input
+                type="color"
+                value={/^#[0-9a-fA-F]{6}$/.test(draft.solidBgColor || "") ? draft.solidBgColor! : "#a18cd1"}
+                onChange={(e) => patch({ solidBgColor: e.target.value })}
+                className="w-9 h-9 rounded-lg border border-slate-200 cursor-pointer bg-white"
+                title="无壁纸时的整页背景色（优先级：壁纸 > 纯色 > 默认渐变）"
+              />
+              <input
+                className="flex-1 min-w-0 px-2 py-1 text-[12px] border border-slate-200 rounded-lg bg-white text-slate-700 focus:outline-none focus:border-rose-300"
+                value={draft.solidBgColor || ""}
+                onChange={(e) => patch({ solidBgColor: e.target.value.trim() })}
+                placeholder="#RRGGBB（留空用默认渐变）"
+                maxLength={7}
+              />
+              {draft.solidBgColor && (
+                <button type="button" onClick={() => patch({ solidBgColor: "" })} className="px-2 py-1 text-[11px] text-slate-500 border border-slate-200 rounded-lg hover:bg-slate-50">
+                  清除
+                </button>
+              )}
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-[12px] text-slate-500 w-16 flex-shrink-0">悬停效果</span>
+              <Segmented
+                value={draft.hoverEffect || "scale"}
+                options={[
+                  { value: "scale" as const, label: "缩放" },
+                  { value: "lift" as const, label: "上浮" },
+                  { value: "glow" as const, label: "发光" },
+                  { value: "none" as const, label: "无" },
+                ]}
+                onChange={(v) => patch({ hoverEffect: v })}
+              />
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-[12px] text-slate-500 w-16 flex-shrink-0">顶栏布局</span>
+              <Segmented
+                value={draft.topBarLayout || "standard"}
+                options={[
+                  { value: "standard" as const, label: "标准" },
+                  { value: "reversed" as const, label: "反转" },
+                ]}
+                onChange={(v) => patch({ topBarLayout: v })}
+              />
+              <span className="text-[11px] text-slate-400">反转 = 分区标签条在右、工具条在左</span>
+            </div>
+            <p className="text-[11px] text-slate-400 leading-relaxed">
+              默认渐变（无壁纸/纯色时）对齐 FlatNas：紫粉渐变 #a18cd1 → #fbc2eb；卡片悬停四档：缩放（默认）/ 上浮 / 发光 / 无。
             </p>
           </section>
 

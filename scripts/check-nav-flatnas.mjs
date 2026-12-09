@@ -208,6 +208,30 @@ ok("分区/分组设置弹窗拖拽排序（reorderZone/reorderGroup + draggable
   groupModalSrc.includes("const reorderZone") && groupModalSrc.includes("const reorderGroup") &&
   (groupModalSrc.match(/onDrop=\{\(\) => reorder/ig) || []).length === 2);
 
+// ============ v1.58.0 批次 A 视觉核心（照搬 FlatNas 真实源码） ============
+ok("types + server 批次 A 白名单（solidBgColor hex 校验 / hoverEffect / topBarLayout）",
+  typesSrc.includes('solidBgColor?: string') && typesSrc.includes('hoverEffect?: "none" | "scale" | "lift" | "glow"') &&
+  typesSrc.includes('topBarLayout?: "standard" | "reversed"') &&
+  pageSettingsServerSrc.includes("function hexColor") &&
+  pageSettingsServerSrc.includes('HOVER_EFFECTS.has(o.hoverEffect)') &&
+  pageSettingsServerSrc.includes('TOPBAR_LAYOUTS.has(o.topBarLayout)'));
+ok("AppCard 悬停四档类名照搬 FlatNas GridPanel（scale-105 / -translate-y-1 / 紫光晕 / 编辑态蓝环）",
+  /hoverEffect === "lift" \? "hover:-translate-y-1 hover:shadow-lg"/.test(boardSrc) &&
+  boardSrc.includes('hoverEffect === "glow" ? "hover:shadow-[0_0_15px_rgba(168,85,247,0.5)]"') &&
+  boardSrc.includes('"hover:scale-105 active:scale-95"') &&
+  (boardSrc.match(/ring-2 ring-blue-400\/50 cursor-move/g) || []).length === 2);
+ok("NavPage 背景层对齐 FlatNas（默认渐变 #a18cd1→#fbc2eb + 纯色 solidBgColor 优先级）",
+  navPageSrc.includes("linear-gradient(to top, #a18cd1 0%, #fbc2eb 100%)") &&
+  navPageSrc.includes("hasBg ? undefined : solidBg ? solidBg") &&
+  /settings\.solidBgColor === "string" &&\/\/\^#\[0-9a-fA-F\]\{3,6\}\$/.test(navPageSrc.replace("\/", "/")) ||
+  /hasBg \? undefined : solidBg \? solidBg/.test(navPageSrc));
+ok("NavPage 顶栏反转 + hoverEffect 透传 NavBoard",
+  navPageSrc.includes('flex-row-reverse') && navPageSrc.includes('"mr-auto" : "ml-auto"') &&
+  navPageSrc.includes('hoverEffect={settings.hoverEffect || "scale"}'));
+ok("NavSearchBar 胶囊样式对齐（居中 mx-auto bg-white/90 backdrop-blur-md shadow-lg hover:shadow-xl）",
+  widgetsSrc.includes("shadow-lg hover:shadow-xl transition-shadow rounded-full bg-white/90 backdrop-blur-md") &&
+  widgetsSrc.includes('flex justify-center mb-4'));
+
 // ============ ② 负向自检 ============
 console.log("\n== ② 负向自检（进程级注入 → 重跑本门禁应 exit 1） ==");
 const SELF = fileURLToPath(import.meta.url);
@@ -252,6 +276,12 @@ const NEGATIVES = [
     name: "注入待办部件改动不落盘（多端不同步回归）",
     file: "src/components/NavWidgets.tsx",
     inject: (s) => s.replace("saveNavTodosApi(next).catch", "void 0; (() => {}).catch"),
+  },
+  {
+    name: "注入服务端悬停效果白名单失效（任意值入库回归）",
+    file: "server/nav-page-settings.ts",
+    inject: (s) => s.replace("if (HOVER_EFFECTS.has(o.hoverEffect)) out.hoverEffect = o.hoverEffect;",
+                             "if (o.hoverEffect) out.hoverEffect = o.hoverEffect;"),
   },
 ];
 

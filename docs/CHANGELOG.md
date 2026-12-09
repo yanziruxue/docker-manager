@@ -18,6 +18,19 @@
 
 ---
 
+## v1.58.0 — 2026-12-09（**main 分支 · 已构建**）
+
+**照搬 FlatNas 批次 A：视觉核心对齐（基于 FlatNas/ 真实前端源码 1:1 移植）**
+
+- **背景层对齐**（GridPanel 源码 2567+）：默认渐变换为 FlatNas 同款 `linear-gradient(to top, #a18cd1 0%, #fbc2eb 100%)`；新增「纯色背景」（solidBgColor，#RGB/#RRGGBB hex 校验），优先级 壁纸 > 纯色 > 默认渐变。
+- **卡片悬停四档**（GridPanel 3372-3377 真实类名）：页面设置新增「悬停效果」——缩放 `hover:scale-105 active:scale-95`（默认）/ 上浮 `hover:-translate-y-1 hover:shadow-lg` / 发光 `hover:shadow-[0_0_15px_rgba(168,85,247,0.5)]` / 无；编辑态卡片蓝环 `ring-2 ring-blue-400/50 cursor-move`（FlatNas 编辑态同款）。
+- **顶栏布局**：页面设置新增「标准 / 反转」——反转 = 分区标签条在右、工具条在左（flex-row-reverse + mr-auto）。
+- **搜索栏胶囊样式对齐**（GridPanel 2820 真实类名）：居中 `mx-auto`、`rounded-full bg-white/90 backdrop-blur-md border-white/40 p-1 shadow-lg hover:shadow-xl`，引擎改为胶囊内圆片按钮，搜索按钮圆形紫底。
+- 服务端 normalizeNavPageSettings 同步 hexColor / HOVER_EFFECTS / TOPBAR_LAYOUTS 白名单（★负向自检：白名单失效注入检出）。check-nav-flatnas **55 PASS**（批次 A 5 正向 + 1 负向）、test:gates 30 组全绿、双 tsc 0 错。
+- 产物：二进制 SHA `f8f99253…2408`（130,813,120 B），zip/deb 内一致、ELF/锚点 1.58.0/前端 base64 嵌入全 PASS；zip 43,185,194 B、deb 42,901,484 B。
+- ★FlatNas 参考源码（972MB，Vue 3 前端 30,023 行）置于项目 FlatNas/ 目录，已加入 .gitignore 绝不入库。
+
+
 ## v1.57.0 — 2026-12-09（**main 分支 · 已构建**）
 
 **照搬 FlatNas 批次二（侧边栏 / 导入书签 / 日历 / 待办 / 半格尺寸 + 分组拖拽排序）**

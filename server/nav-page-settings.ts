@@ -20,6 +20,14 @@ const THEMES = new Set(["auto", "light", "dark"]);
 const NETMODES = new Set(["auto", "lan", "wan"]);
 /** 背景模式（v1.53.18）：single=单图（bgImage）；rotate=壁纸轮播（绑定目录即播放列表） */
 const BGMODES = new Set(["single", "rotate"]);
+/** v1.58.0 悬停效果 / 顶栏布局白名单（照搬 FlatNas） */
+const HOVER_EFFECTS = new Set(["none", "scale", "lift", "glow"]);
+const TOPBAR_LAYOUTS = new Set(["standard", "reversed"]);
+/** 纯色背景色：仅接受 #RGB / #RRGGBB 十六进制 */
+function hexColor(v: unknown): string {
+  const s = typeof v === "string" ? v.trim() : "";
+  return /^#[0-9a-fA-F]{6}$/.test(s) || /^#[0-9a-fA-F]{3}$/.test(s) ? s : "";
+}
 
 /** 数值钳制：非有限数或越界回落默认 */
 function num(x: unknown, min: number, max: number, dflt: number): number {
@@ -110,6 +118,11 @@ function normalizeNavPageSettings(v: any): Record<string, unknown> {
     const night = num(o.dayNightMask.night, 0, 90, 55);
     out.dayNightMask = { enabled: true, day, night };
   }
+  // ===== v1.58.0 视觉核心（照搬 FlatNas GridPanel）：纯色背景 / 悬停效果 / 顶栏反转 =====
+  const solid = hexColor(o.solidBgColor);
+  if (solid) out.solidBgColor = solid;
+  if (HOVER_EFFECTS.has(o.hoverEffect)) out.hoverEffect = o.hoverEffect;
+  if (TOPBAR_LAYOUTS.has(o.topBarLayout)) out.topBarLayout = o.topBarLayout;
   return out;
 }
 

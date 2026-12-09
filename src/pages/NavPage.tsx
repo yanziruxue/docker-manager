@@ -470,14 +470,20 @@ export function NavPage({ navZones, onSaveNavZones, containers, navPageSettings,
         filter: (settings.bgBlur ?? 0) > 0 ? `blur(${settings.bgBlur}px)` : undefined,
       }
     : {};
+  // v1.58.0 背景层对齐 FlatNas GridPanel：壁纸 > 纯色（solidBgColor）> 默认渐变（to top #a18cd1 → #fbc2eb）
+  const flatnasGradient = "linear-gradient(to top, #a18cd1 0%, #fbc2eb 100%)";
   const fallbackBg = resolvedTheme === "dark"
     ? "bg-gradient-to-br from-slate-900 via-slate-800 to-slate-700"
     : "bg-gradient-to-br from-rose-200 via-fuchsia-200 to-indigo-300";
+  const solidBg = typeof settings.solidBgColor === "string" && /^#[0-9a-fA-F]{3,6}$/.test(settings.solidBgColor) ? settings.solidBgColor : "";
 
   const navNetworkMode: NavNetworkMode = settings.navNetworkMode || "auto";
 
   return (
-    <div className={`relative isolate min-h-full ${fallbackBg} pt-6 pr-6 pb-6 pl-[68px] overflow-hidden`}>
+    <div
+      className={`relative isolate min-h-full pt-6 pr-6 pb-6 pl-[68px] overflow-hidden ${hasBg ? "" : solidBg ? "" : resolvedTheme === "dark" ? fallbackBg : ""}`}
+      style={{ background: hasBg ? undefined : solidBg ? solidBg : resolvedTheme === "dark" ? undefined : flatnasGradient }}
+    >
       {/* v1.57.0 侧边栏：默认收起为左侧图标栏，悬停/Ctrl+B 展开 */}
       {sidebarEnabled && (
         <NavSidebar
@@ -519,7 +525,7 @@ export function NavPage({ navZones, onSaveNavZones, containers, navPageSettings,
 
       {/* 分区标签条 + 顶栏图标条（v1.52.1：编辑 | ＋添加项目 | ⚙分区/分组设置 | 页面设置） */}
       {/* v1.52.4：标签条下不再固定 mb-5，首个分组距分区的距离由分区级 zoneFirstGroupGap 控制 */}
-      <div className="flex items-center gap-2 flex-wrap relative">
+      <div className={`flex items-center gap-2 flex-wrap relative ${settings.topBarLayout === "reversed" ? "flex-row-reverse" : ""}`}>
         {renderZones.length === 0 && (
           <span className="text-[13px] text-white/80 px-1">还没有导航分区</span>
         )}
@@ -572,7 +578,8 @@ export function NavPage({ navZones, onSaveNavZones, containers, navPageSettings,
         >
           全部
         </button>
-        <div className="ml-auto flex items-center gap-2">
+        {/* v1.58.0 顶栏反转（FlatNas 标准/反转布局）：flex-row-reverse 下用 mr-auto 把工具条推到左侧 */}
+        <div className={`flex items-center gap-2 ${settings.topBarLayout === "reversed" ? "mr-auto" : "ml-auto"}`}>
           {/* v1.52.1：入口收敛为顶栏图标条（四入口顺序锁定见 check-nav），分组行不再带 ＋/齿轮 */}
           <button
             onClick={() => setEditMode((v) => !v)}
@@ -667,6 +674,7 @@ export function NavPage({ navZones, onSaveNavZones, containers, navPageSettings,
                 onAppContextMenu={openAppContextMenu}
                 gridEnabled={settings.gridEnabled === true}
                 onGridMove={handleGridMove}
+                hoverEffect={settings.hoverEffect || "scale"}
               />
             ))
           )}

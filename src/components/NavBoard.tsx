@@ -98,6 +98,7 @@ function AppCard({
   onContextMenu,
   cardHeight,
   groupBg,
+  hoverEffect,
 }: {
   app: NavAppItem;
   iconMap: Record<string, string>;
@@ -129,6 +130,8 @@ function AppCard({
   cardHeight?: number;
   /** v1.55.0 组级卡片背景（照搬 FlatNas 组级背景）：卡片级自带背景优先，缺省回落组级 */
   groupBg?: { bgImage?: string; bgBlur?: number; bgMask?: number };
+  /** v1.58.0 卡片悬停效果四档（照搬 FlatNas hoverEffect）：scale=缩放（默认）/lift=上浮/glow=发光/none=无 */
+  hoverEffect?: "none" | "scale" | "lift" | "glow";
 }) {
   const src = resolveNavIconSrc(app.icon, iconMap, app.name);
   // v1.52.17：编辑态点击卡片任意位置直达编辑弹窗（即使无链接也可编辑）；浏览态保持原跳转行为
@@ -145,6 +148,12 @@ function AppCard({
   // 悬浮提示：第一行名称、第二行描述（长名称被截断时悬浮显示完整名+描述）；不再显示链接与备注（v1.51.19）
   const hoverTitle = `${app.name}${app.description ? "\n" + app.description : ""}`;
   const styleCls = CARD_STYLE_CLS[cardStyle] || CARD_STYLE_CLS.solid;
+  // v1.58.0 悬停效果四档（照搬 FlatNas GridPanel：scale-105 / -translate-y-1 / 0_0_15px 紫光晕 / 无）
+  const hoverCls =
+    hoverEffect === "none" ? ""
+      : hoverEffect === "lift" ? "hover:-translate-y-1 hover:shadow-lg"
+        : hoverEffect === "glow" ? "hover:shadow-[0_0_15px_rgba(168,85,247,0.5)]"
+          : "hover:scale-105 active:scale-95";
   const shapeHidden = iconShape === "hidden";
   // 默认 rounded 且已有图标时保持透明（与 v1.51.8 视觉一致）；其他形状给淡底让轮廓可见
   const shapeBg =
@@ -211,7 +220,7 @@ function AppCard({
         onContextMenu={onContextMenu}
         onDragStart={(e) => { if (onCardDragStart) { e.stopPropagation(); onCardDragStart(app.id, groupForDnd || ""); } }}
         onDragEnd={() => onCardDragEnd?.()}
-        className={`group relative flex items-center gap-3 px-4 py-3 rounded-2xl overflow-hidden ${styleCls} transition-all disabled:opacity-50 disabled:cursor-not-allowed flex-shrink-0`}
+        className={`group relative flex items-center gap-3 px-4 py-3 rounded-2xl overflow-hidden ${styleCls} ${hoverCls} ${editMode ? "ring-2 ring-blue-400/50 cursor-move" : ""} transition-all disabled:opacity-50 disabled:cursor-not-allowed flex-shrink-0`}
         style={{ width: cardSize + 56 }}
       >
       {/* v1.54.0 卡片自定义背景层（模糊 + 遮罩）；后续兄弟节点均 relative 置于其上 */}
@@ -250,7 +259,7 @@ function AppCard({
         onContextMenu={onContextMenu}
         onDragStart={(e) => { if (onCardDragStart) { e.stopPropagation(); onCardDragStart(app.id, groupForDnd || ""); } }}
         onDragEnd={() => onCardDragEnd?.()}
-        className={`group relative flex flex-col items-center p-3 rounded-2xl overflow-hidden ${styleCls} transition-all disabled:opacity-50 disabled:cursor-not-allowed flex-shrink-0`}
+        className={`group relative flex flex-col items-center p-3 rounded-2xl overflow-hidden ${styleCls} ${hoverCls} ${editMode ? "ring-2 ring-blue-400/50 cursor-move" : ""} transition-all disabled:opacity-50 disabled:cursor-not-allowed flex-shrink-0`}
       style={{ width: cardSize, height: cardH }}
     >
       {/* v1.54.0 卡片自定义背景层（模糊 + 遮罩） */}
@@ -302,6 +311,7 @@ export function NavBoard({
   onAppContextMenu,
   gridEnabled,
   onGridMove,
+  hoverEffect,
 }: {
   group: NavGroup;
   /** 所属分区（v1.52.3 起外观配置上移到分区级，卡片墙统一取父分区外观） */
@@ -335,6 +345,8 @@ export function NavBoard({
   gridEnabled?: boolean;
   /** v1.54.0 网格拖拽落位回调（编辑态鼠标拖拽松手时触发；NavPage 落盘 app.grid） */
   onGridMove?: (appId: string, groupId: string, grid: NavAppGrid) => void;
+  /** v1.58.0 卡片悬停效果四档（页面设置下传，FlatNas hoverEffect） */
+  hoverEffect?: "none" | "scale" | "lift" | "glow";
 }) {
   const [zone, setZone] = useState<WebuiZone>("intranet");
   useEffect(() => {
@@ -383,7 +395,9 @@ export function NavBoard({
     const m = new Map<string, NavAppGrid>();
     apps.forEach((a, i) => {
       const g = a.grid;
-      if (g && Number.isFinite(g.x) && Number.isFinite(g.y) && g.w >= 1 && g.h >= 1) m.set(a.id, g);
+      // v1.57.0：x/w 支持半格步进（0.5 的倍数），y/h 仍为整数格
+      const okHalf = (v: number) => Number.isInteger(v * 2);
+      if (g && Number.isFinite(g.x) && Number.isFinite(g.y) && g.x >= 0 && g.y >= 0 && g.w >= 0.5 && g.h >= 1 && okHalf(g.x) && okHalf(g.w)) m.set(a.id, g);
       else m.set(a.id, { x: i % GRID_COLS, y: Math.floor(i / GRID_COLS), w: a.embed ? 2 : 1, h: a.embed ? 2 : 1 });
     });
     return m;
@@ -395,7 +409,8 @@ export function NavBoard({
   useEffect(() => {
     if (!gridDrag) return;
     const onMove = (e: MouseEvent) => {
-      const dx = Math.round((e.clientX - gridDrag.startX) / cellW);
+      // v1.57.0：横向半格吸附（0.5 格步进），纵向仍整格
+      const dx = Math.round((e.clientX - gridDrag.startX) / (cellW / 2)) / 2;
       const dy = Math.round((e.clientY - gridDrag.startY) / cellH);
       if (dx !== gridDrag.dx || dy !== gridDrag.dy) {
         gridDragMoved.current = true;
@@ -515,6 +530,7 @@ export function NavBoard({
                   cardStyle={cardStyle}
                   iconShape={iconShape}
                   groupBg={groupBg}
+                  hoverEffect={hoverEffect}
                   editMode={!!editMode}
                   onEditApp={onEditApp}
                 />
