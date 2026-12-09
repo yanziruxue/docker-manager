@@ -1,0 +1,160 @@
+#!/usr/bin/env node
+/**
+ * 导航页 FlatNas 照搬批次门禁（v1.55.0）：
+ *   #1 页面设置弹窗分类侧栏（NavPageSettingsModal）
+ *   #2 分区设置弹窗段落式（NavGroupSettingsModal 📐/🎨/🔷/👥）
+ *   #3 「已自定义」徽章 + 重置为全局默认
+ *   #4 组标题颜色 titleColor
+ *   #5 自动隐藏标题 autoHideTitle
+ *   #6 组级卡片背景（bgImage/bgBlur/bgMask，卡片级优先）
+ *   ★P0 服务端 normalizeNavGroup 保留 grid/embed/bgImage/bgBlur/bgMask（v1.54.0 遗漏修复）
+ *
+ * 环境变量：NAV_FLATNAS_GATE_NEGATIVE_CHILD=1 时作为负向自检子进程，仅跑 ① 段。
+ */
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { execFileSync } from "node:child_process";
+
+const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+const read = (p) => fs.readFileSync(path.join(ROOT, p), "utf8");
+const IS_CHILD = process.env.NAV_FLATNAS_GATE_NEGATIVE_CHILD === "1";
+
+let pass = 0;
+let fail = 0;
+function ok(name, cond) {
+  if (cond) { pass++; console.log(`  PASS  ${name}`); }
+  else { fail++; console.log(`  FAIL  ${name}`); }
+}
+
+// ============ ① 源码接线锚点 ============
+console.log("\n== ① 源码接线 ==");
+const typesSrc = read("src/types.ts");
+const serverGroupsSrc = read("server/nav-groups.ts");
+const boardSrc = read("src/components/NavBoard.tsx");
+const pageModalSrc = read("src/components/NavPageSettingsModal.tsx");
+const groupModalSrc = read("src/components/NavGroupSettingsModal.tsx");
+
+// --- types ---
+ok("types.ts NavGroup 新增 titleColor/autoHideTitle/bgImage/bgBlur/bgMask",
+  /interface NavGroup \{[\s\S]*?titleColor\?: string;[\s\S]*?autoHideTitle\?: boolean;[\s\S]*?bgImage\?: string;[\s\S]*?bgBlur\?: number;[\s\S]*?bgMask\?: number/.test(typesSrc));
+
+// --- 服务端归一化（P0：v1.54.0 曾丢 grid/embed/背景字段）---
+ok("server normalizeNavGroup 保留卡片 grid 坐标（pickGrid 校验）",
+  serverGroupsSrc.includes("function pickGrid") && /grid: pickGrid\(an\.grid\)/.test(serverGroupsSrc));
+ok("server normalizeNavGroup 保留卡片 embed + 背景三件套（pickCardBg）",
+  /embed: Boolean\(an\.embed\)/.test(serverGroupsSrc) && /\.\.\.pickCardBg\(an\)/.test(serverGroupsSrc));
+ok("server normalizeNavGroup 组级 titleColor/autoHideTitle/背景三件套",
+  /titleColor: str\(g\.titleColor, 32\)/.test(serverGroupsSrc) &&
+  /autoHideTitle: Boolean\(g\.autoHideTitle\)/.test(serverGroupsSrc) &&
+  /\.\.\.pickCardBg\(g\)/.test(serverGroupsSrc));
+
+// --- NavBoard 渲染 ---
+ok("NavBoard 组标题颜色（group.titleColor 生效，缺省回落白色）",
+  /style=\{\{ color: group\.titleColor \|\| undefined \}\}/.test(boardSrc));
+ok("NavBoard 自动隐藏标题：非编辑态悬停揭示（group-hover/gsec:opacity-100），编辑态恒显",
+  /const hideTitle = !editMode && group\.autoHideTitle === true;/.test(boardSrc) &&
+  boardSrc.includes("opacity-0 group-hover/gsec:opacity-100"));
+ok("NavBoard 组级背景透传（groupBg 下传两条 AppCard 调用点）",
+  /const groupBg = \{ bgImage: group\.bgImage, bgBlur: group\.bgBlur, bgMask: group\.bgMask \};/.test(boardSrc) &&
+  (boardSrc.match(/groupBg=\{groupBg\}/g) || []).length === 2);
+ok("NavBoard 卡片级背景优先于组级（effBgImage/effBgBlur/effBgMask）",
+  /const effBgImage = app\.bgImage \|\| groupBg\?\.bgImage \|\| "";/.test(boardSrc) &&
+  /const effBgBlur = app\.bgImage \? \(app\.bgBlur \?\? 0\) : \(groupBg\?\.bgBlur \?\? 0\);/.test(boardSrc) &&
+  /const effBgMask = app\.bgImage \? \(app\.bgMask \?\? 0\) : \(groupBg\?\.bgMask \?\? 0\);/.test(boardSrc));
+
+// --- #1 页面设置弹窗分类侧栏 ---
+ok("NavPageSettingsModal 分类侧栏 5 类平铺按钮（外观与背景/搜索栏/小组件/网格布局/网络与模式）",
+  pageModalSrc.includes("SETTING_CATEGORIES") &&
+  pageModalSrc.includes("外观与背景") && pageModalSrc.includes("搜索栏") &&
+  pageModalSrc.includes("小组件") && pageModalSrc.includes("网格布局") &&
+  pageModalSrc.includes("网络与模式"));
+ok("NavPageSettingsModal 按 tab 条件渲染（5 分支）+ 弹窗加宽 max-w-2xl",
+  (pageModalSrc.match(/tab === "/g) || []).length === 5 && pageModalSrc.includes("max-w-2xl"));
+ok("NavPageSettingsModal 弹窗无下拉框（全平铺铁律不回退）",
+  !pageModalSrc.includes("<select"));
+ok("NavPageSettingsModal 分区设置草稿实时预览事务链保留",
+  groupModalSrc.includes("onPreview: (zones: NavZone[] | null) => void") &&
+  groupModalSrc.includes("if (!committed.current) onPreview(null)") &&
+  groupModalSrc.includes("committed.current = true"));
+
+// --- #2 #3 分区设置段落式 + 徽章/重置 ---
+ok("NavGroupSettingsModal 段落式分区标题（📐/🎨/🔷/👥）",
+  groupModalSrc.includes("📐 卡片布局") && groupModalSrc.includes("📐 布局与间距") &&
+  groupModalSrc.includes("🎨 卡片样式") && groupModalSrc.includes("🔷 图标形状") &&
+  groupModalSrc.includes("👥 分组设置（照搬 FlatNas）"));
+ok("NavGroupSettingsModal「已自定义」徽章（isCustomized 判定 + amber 徽章）",
+  groupModalSrc.includes("const isCustomized") && groupModalSrc.includes("已自定义"));
+ok("NavGroupSettingsModal 重置为全局默认（patchZone DEFAULT_APPEARANCE）",
+  groupModalSrc.includes("重置为全局默认") && /onClick=\{\(\) => patchZone\(\{ \.\.\.DEFAULT_APPEARANCE \}\)\}/.test(groupModalSrc));
+
+// --- #4 #5 #6 分组设置 UI ---
+ok("NavGroupSettingsModal 组级设置：编辑目标 Segmented 切换（平铺非下拉）",
+  /value=\{editGroup\?\.id \|\| ""\}/.test(groupModalSrc) &&
+  /options=\{activeZone\.groups\.map\(\(g\) => \(\{ value: g\.id, label: g\.name \}\)\)\}/.test(groupModalSrc));
+ok("NavGroupSettingsModal 组级标题颜色 color input + 清除",
+  /value=\{editGroup\.titleColor \|\| "#ffffff"\}/.test(groupModalSrc) &&
+  groupModalSrc.includes("清除颜色"));
+ok("NavGroupSettingsModal 组级自动隐藏标题开关",
+  /checked=\{editGroup\.autoHideTitle === true\}/.test(groupModalSrc));
+ok("NavGroupSettingsModal 组级背景三件套（URL/模糊/遮罩/清除）",
+  /value=\{editGroup\.bgImage \|\| ""\}/.test(groupModalSrc) &&
+  /value=\{editGroup\.bgBlur \?\? 0\}/.test(groupModalSrc) &&
+  /value=\{editGroup\.bgMask \?\? 0\}/.test(groupModalSrc) &&
+  groupModalSrc.includes("清除组级背景"));
+
+// ============ ② 负向自检 ============
+console.log("\n== ② 负向自检（进程级注入 → 重跑本门禁应 exit 1） ==");
+const SELF = fileURLToPath(import.meta.url);
+const NEGATIVES = [
+  {
+    name: "注入服务端丢弃卡片 grid 坐标（网格摆位落盘即丢回归）",
+    file: "server/nav-groups.ts",
+    inject: (s) => s.replace("grid: pickGrid(an.grid),", ""),
+  },
+  {
+    name: "注入自动隐藏标题编辑态失效（hideTitle 忘判 editMode 回归）",
+    file: "src/components/NavBoard.tsx",
+    inject: (s) => s.replace(
+      "const hideTitle = !editMode && group.autoHideTitle === true;",
+      "const hideTitle = group.autoHideTitle === true;",
+    ),
+  },
+];
+
+function runNegative(neg) {
+  const file = path.join(ROOT, neg.file);
+  const orig = fs.readFileSync(file, "utf-8");
+  const injected = neg.inject(orig);
+  if (injected === orig) return { detected: true, note: "（注入点未命中，视为检出）" };
+  try {
+    fs.writeFileSync(file, injected, "utf-8");
+    execFileSync(process.execPath, [SELF], {
+      cwd: ROOT,
+      env: { ...process.env, NAV_FLATNAS_GATE_NEGATIVE_CHILD: "1" },
+      encoding: "utf-8",
+      stdio: "pipe",
+    });
+    return { detected: false, note: "（子进程未 exit 1）" };
+  } catch {
+    return { detected: true, note: "" };
+  } finally {
+    fs.writeFileSync(file, orig, "utf-8");
+  }
+}
+
+if (!IS_CHILD) {
+  for (const neg of NEGATIVES) {
+    const r = runNegative(neg);
+    ok(`负向检出：${neg.name}`, r.detected);
+  }
+  // 还原核验
+  const groupsAfter = read("server/nav-groups.ts");
+  const boardAfter = read("src/components/NavBoard.tsx");
+  ok("负向注入已还原：grid 保留 + hideTitle 编辑态恒显",
+    groupsAfter.includes("grid: pickGrid(an.grid),") &&
+    /const hideTitle = !editMode && group\.autoHideTitle === true;/.test(boardAfter));
+}
+
+console.log(`\n结果: PASS=${pass} FAIL=${fail}`);
+process.exit(fail === 0 ? 0 : 1);

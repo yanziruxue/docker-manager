@@ -44,7 +44,29 @@ const backups = (raw: unknown, cap: number, each: number): string[] => {
   return raw.slice(0, 10).map((x) => str(x, each)).filter(Boolean).slice(0, cap);
 };
 
-/** 归一化单个分组（v1.52.3 起分组为纯分类容器：仅 id/name/icon/apps，不再携带外观字段） */
+/** 网格坐标（v1.54.0）：四值齐备且 x/y 非负才有效，否则 undefined（渲染回落组内序号自动迁移） */
+function pickGrid(raw: unknown): { x: number; y: number; w: number; h: number } | undefined {
+  const g = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : null;
+  if (!g) return undefined;
+  const x = num(g.x, 0, 999, -1);
+  const y = num(g.y, 0, 999, -1);
+  if (x < 0 || y < 0) return undefined;
+  return { x, y, w: num(g.w, 1, 6, 1), h: num(g.h, 1, 99, 1) };
+}
+
+/** 卡片背景三件套（v1.54.0/1.55.0，卡片级与组级共用）：bgImage/bgBlur/bgMask */
+function pickCardBg(src: Record<string, unknown>): { bgImage?: string; bgBlur?: number; bgMask?: number } {
+  const out: { bgImage?: string; bgBlur?: number; bgMask?: number } = {};
+  const img = str(src.bgImage, 2000);
+  if (img) out.bgImage = img;
+  const blur = num(src.bgBlur, 0, 40, 0);
+  if (blur > 0) out.bgBlur = blur;
+  const mask = num(src.bgMask, 0, 90, 0);
+  if (mask > 0) out.bgMask = mask;
+  return out;
+}
+
+/** 归一化单个分组（v1.52.3 起分组为纯分类容器；v1.54.0 卡片带 grid/embed/背景；v1.55.0 组级标题色/自动隐藏/组级背景） */
 function normalizeNavGroup(g: any): Record<string, unknown> | null {
   if (!g || typeof g !== "object") return null;
   const name = str(g.name, 40);
@@ -68,14 +90,23 @@ function normalizeNavGroup(g: any): Record<string, unknown> | null {
       lanBackups: backups(an.lanBackups, 10, 300),
       isPublic: Boolean(an.isPublic),
       iconZoom: num(an.iconZoom, 50, 200, 100),
+      // v1.54.0：网格坐标 / iframe 嵌入 / 卡片背景三件套（★ 必须保留，否则落盘后刷新即丢）
+      grid: pickGrid(an.grid),
+      embed: Boolean(an.embed),
+      ...pickCardBg(an),
     };
   });
-  return {
+  const gOut: Record<string, unknown> = {
     id: str(g.id, 40) || genId(),
     name,
     icon: str(g.icon, 300),
     apps,
+    // v1.55.0：组级增强（照搬 FlatNas 分组设置）
+    titleColor: str(g.titleColor, 32),
+    autoHideTitle: Boolean(g.autoHideTitle),
+    ...pickCardBg(g),
   };
+  return gOut;
 }
 
 /**

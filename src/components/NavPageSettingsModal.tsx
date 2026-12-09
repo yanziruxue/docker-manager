@@ -2,6 +2,8 @@
  * 导航页「页面设置」弹窗（v1.51.8）：作用于整页外观与环境，与分组卡片设置（v1.51.7）解耦。
  * 分区：背景图片 / 壁纸轮播（v1.53.18）/ 搜索栏（v1.54.0）/ 时钟 / 天气预报 / 倒计时 / 网格布局 /
  * 环境天气效果 / 内外网默认模式 / 白昼模式。
+ * v1.55.0：照搬 FlatNas SettingsModal——单列长表单改为左侧分类侧栏（外观与背景/搜索栏/小组件/网格布局/
+ * 网络与模式）+ 右侧内容区，弹窗加宽 max-w-2xl。
  * 保存经 onSave 整体落盘（服务端 normalizeNavPageSettings 兜底校验）。
  * 铁律：弹窗无下拉框、全部平铺（check-nav 锁定）。
  */
@@ -49,6 +51,15 @@ const ROTATE_SEC_OPTIONS = [
   { value: 300, label: "5 分钟" },
   { value: 600, label: "10 分钟" },
   { value: 1800, label: "30 分钟" },
+];
+
+/** v1.55.0 分类侧栏（照搬 FlatNas SettingsModal 左侧分类导航）：单列长表单 → 分类 + 右侧内容区 */
+const SETTING_CATEGORIES: { id: string; label: string }[] = [
+  { id: "appearance", label: "外观与背景" },
+  { id: "search", label: "搜索栏" },
+  { id: "widgets", label: "小组件" },
+  { id: "grid", label: "网格布局" },
+  { id: "network", label: "网络与模式" },
 ];
 
 function Segmented<T extends string>({
@@ -111,6 +122,8 @@ export function NavPageSettingsModal({
   const [uploading, setUploading] = useState(false);
   const [uploadErr, setUploadErr] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
+  // v1.55.0：分类侧栏当前 tab（默认外观与背景）
+  const [tab, setTab] = useState<string>("appearance");
 
   const patch = (p: Partial<NavPageSettings>) => setDraft((d) => ({ ...d, ...p }));
 
@@ -140,7 +153,7 @@ export function NavPageSettingsModal({
   return (
     <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/40 p-4">
       <div
-        className="bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[88vh] flex flex-col overflow-hidden"
+        className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[88vh] flex flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-100">
@@ -150,7 +163,24 @@ export function NavPageSettingsModal({
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-4 space-y-4">
+        {/* v1.55.0：左=分类侧栏（照搬 FlatNas），右=对应分类的内容区 */}
+        <div className="flex-1 overflow-hidden flex min-h-0">
+          <nav className="w-32 flex-shrink-0 border-r border-slate-100 bg-slate-50/40 p-2.5 space-y-1 overflow-y-auto">
+            {SETTING_CATEGORIES.map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                onClick={() => setTab(c.id)}
+                className={`w-full text-left px-2.5 py-1.5 text-[12px] rounded-lg transition-colors ${
+                  tab === c.id ? "bg-rose-50 text-rose-600 font-medium" : "text-slate-500 hover:bg-white"
+                }`}
+              >
+                {c.label}
+              </button>
+            ))}
+          </nav>
+          <div className="flex-1 overflow-y-auto p-4 space-y-4">
+          {tab === "appearance" && (<>
           {/* 背景图片 */}
           <section className="rounded-xl border border-slate-100 bg-slate-50/60 p-3 space-y-2">
             <p className="text-xs font-medium text-slate-600">背景图片</p>
@@ -251,7 +281,9 @@ export function NavPageSettingsModal({
               <p className="text-[11px] text-slate-400">单图模式：使用上方背景图片；切换「壁纸轮播」后按目录内图片自动轮播。</p>
             )}
           </section>
+          </>)}
 
+          {tab === "search" && (<>
           {/* ===== v1.54.0 顶部搜索栏（#1，照搬 Infinity/FlatNas）：引擎平铺 + 自定义增删 ===== */}
           <section className="rounded-xl border border-slate-100 bg-slate-50/60 p-3 space-y-2">
             <div className="flex items-center justify-between">
@@ -314,7 +346,9 @@ export function NavPageSettingsModal({
               </div>
             )}
           </section>
+          </>)}
 
+          {tab === "widgets" && (<>
           {/* ===== v1.54.0 时钟/日期部件（#6） ===== */}
           <section className="rounded-xl border border-slate-100 bg-slate-50/60 p-3">
             <div className="flex items-center justify-between">
@@ -429,7 +463,9 @@ export function NavPageSettingsModal({
               <span className="text-[11px] text-slate-400">最多 12 项；倒计时显示 D-N，正计时显示第 N 天</span>
             </div>
           </section>
+          </>)}
 
+          {tab === "grid" && (<>
           {/* ===== v1.54.0 网格自由布局开关（#15） ===== */}
           <section className="rounded-xl border border-slate-100 bg-slate-50/60 p-3">
             <div className="flex items-center justify-between">
@@ -448,7 +484,9 @@ export function NavPageSettingsModal({
               卡片按网格坐标排布（旧配置自动迁移，无需手动整理）；编辑模式下按住卡片拖拽换位（自动吸附网格），右键卡片可调尺寸档位。
             </p>
           </section>
+          </>)}
 
+          {tab === "network" && (<>
           {/* 环境天气效果 */}
           <section className="rounded-xl border border-slate-100 bg-slate-50/60 p-3">
             <p className="text-xs font-medium text-slate-600 mb-2">环境天气效果（全部效果平铺）</p>
@@ -480,6 +518,8 @@ export function NavPageSettingsModal({
               onChange={(v) => patch({ theme: v })}
             />
           </section>
+          </>)}
+          </div>
         </div>
 
         <div className="flex items-center justify-end gap-2 px-5 py-3 border-t border-slate-100">

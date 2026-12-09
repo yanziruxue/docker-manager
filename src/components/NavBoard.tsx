@@ -97,6 +97,7 @@ function AppCard({
   onEditApp,
   onContextMenu,
   cardHeight,
+  groupBg,
 }: {
   app: NavAppItem;
   iconMap: Record<string, string>;
@@ -126,6 +127,8 @@ function AppCard({
   onContextMenu?: (e: ReactMouseEvent) => void;
   /** v1.54.0 网格模式：卡片高度覆盖（跨格高度；缺省 = vertical 布局的卡宽 × 1.25） */
   cardHeight?: number;
+  /** v1.55.0 组级卡片背景（照搬 FlatNas 组级背景）：卡片级自带背景优先，缺省回落组级 */
+  groupBg?: { bgImage?: string; bgBlur?: number; bgMask?: number };
 }) {
   const src = resolveNavIconSrc(app.icon, iconMap, app.name);
   // v1.52.17：编辑态点击卡片任意位置直达编辑弹窗（即使无链接也可编辑）；浏览态保持原跳转行为
@@ -191,8 +194,12 @@ function AppCard({
   ) : null;
 
   // ===== v1.54.0 卡片自定义背景（#19）：背景图层（模糊）+ 黑色遮罩浓度层；内容层 relative 置于其上
-  const hasCardBg = !!app.bgImage;
-  const bgMaskPct = Math.min(90, Math.max(0, app.bgMask ?? 0));
+  // v1.55.0 组级背景：卡片级自带背景优先，缺省回落组级配置（blur/mask 取所属层的值）
+  const effBgImage = app.bgImage || groupBg?.bgImage || "";
+  const effBgBlur = app.bgImage ? (app.bgBlur ?? 0) : (groupBg?.bgBlur ?? 0);
+  const effBgMask = app.bgImage ? (app.bgMask ?? 0) : (groupBg?.bgMask ?? 0);
+  const hasCardBg = !!effBgImage;
+  const bgMaskPct = Math.min(90, Math.max(0, effBgMask));
 
   if (layout === "horizontal") {
     return (
@@ -212,7 +219,7 @@ function AppCard({
         <>
           <span
             className="absolute inset-0"
-            style={{ backgroundImage: `url("${app.bgImage}")`, backgroundSize: "cover", backgroundPosition: "center", filter: (app.bgBlur ?? 0) > 0 ? `blur(${app.bgBlur}px)` : undefined }}
+            style={{ backgroundImage: `url("${effBgImage}")`, backgroundSize: "cover", backgroundPosition: "center", filter: effBgBlur > 0 ? `blur(${effBgBlur}px)` : undefined }}
             aria-hidden="true"
           />
           {bgMaskPct > 0 && <span className="absolute inset-0" style={{ background: `rgba(0,0,0,${bgMaskPct / 100})` }} aria-hidden="true" />}
@@ -251,7 +258,7 @@ function AppCard({
         <>
           <span
             className="absolute inset-0"
-            style={{ backgroundImage: `url("${app.bgImage}")`, backgroundSize: "cover", backgroundPosition: "center", filter: (app.bgBlur ?? 0) > 0 ? `blur(${app.bgBlur}px)` : undefined }}
+            style={{ backgroundImage: `url("${effBgImage}")`, backgroundSize: "cover", backgroundPosition: "center", filter: effBgBlur > 0 ? `blur(${effBgBlur}px)` : undefined }}
             aria-hidden="true"
           />
           {bgMaskPct > 0 && <span className="absolute inset-0" style={{ background: `rgba(0,0,0,${bgMaskPct / 100})` }} aria-hidden="true" />}
@@ -421,8 +428,15 @@ export function NavBoard({
     setGridDrag({ appId, startX: e.clientX, startY: e.clientY, orig, dx: 0, dy: 0 });
   };
 
+  // ===== v1.55.0 组级增强（照搬 FlatNas GroupSettingsModal）=====
+  // 组级卡片背景：组内所有卡片缺省回落组级配置（卡片级自带背景优先）
+  const groupBg = { bgImage: group.bgImage, bgBlur: group.bgBlur, bgMask: group.bgMask };
+  // 自动隐藏标题：非编辑态悬停分组区域才显示组名（编辑态恒显，保证可操作）
+  const hideTitle = !editMode && group.autoHideTitle === true;
+
   return (
     <div
+      className="group/gsec"
       style={{ paddingTop: isFirstGroup ? firstGap : 0, paddingBottom: bottomGap }}
       onDragOver={dragActive ? (e) => e.preventDefault() : undefined}
       onDrop={
@@ -436,9 +450,15 @@ export function NavBoard({
           : undefined
       }
     >
-      {/* 分组标题行（v1.52.1：仅标题，＋/齿轮已收敛至导航页顶栏图标条） */}
-      <div className="flex items-center justify-between" style={{ marginBottom: titleGap }}>
-        <h2 className="text-xl font-bold text-white drop-shadow-sm flex items-baseline gap-2">
+      {/* 分组标题行（v1.52.1：仅标题，＋/齿轮已收敛至导航页顶栏图标条）；v1.55.0 标题颜色 + 自动隐藏 */}
+      <div
+        className={`flex items-center justify-between transition-opacity duration-200 ${hideTitle ? "opacity-0 group-hover/gsec:opacity-100" : ""}`}
+        style={{ marginBottom: titleGap }}
+      >
+        <h2
+          className="text-xl font-bold text-white drop-shadow-sm flex items-baseline gap-2"
+          style={{ color: group.titleColor || undefined }}
+        >
           {group.name}
           {zoneTag && <span className="text-[12px] font-normal text-white/60">· {zoneTag}</span>}
         </h2>
@@ -494,6 +514,7 @@ export function NavBoard({
                   iconSize={iconSize}
                   cardStyle={cardStyle}
                   iconShape={iconShape}
+                  groupBg={groupBg}
                   editMode={!!editMode}
                   onEditApp={onEditApp}
                 />
@@ -534,6 +555,7 @@ export function NavBoard({
                 iconSize={iconSize}
                 cardStyle={cardStyle}
                 iconShape={iconShape}
+                groupBg={groupBg}
                 groupForDnd={cardGroupId}
                 draggableCard={!!editMode && !!onCardDragStart}
                 onCardDragStart={onCardDragStart}

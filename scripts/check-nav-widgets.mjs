@@ -102,9 +102,10 @@ ok("NavBoard 拖拽落位钳制非负（Math.max 0）",
 ok("NavBoard iframe 卡片强制 sandbox 属性", boardSrc.includes('sandbox="allow-scripts allow-same-origin allow-forms allow-popups"'));
 ok("NavBoard iframe 卡片编辑态不渲染（防拖拽/点击被吞）",
   /!!app\.embed && !!url && !editMode && layout === "vertical"/.test(boardSrc));
-ok("NavBoard 卡片背景层：模糊 + 遮罩浓度钳制 0~90",
-  /Math\.min\(90, Math\.max\(0, app\.bgMask \?\? 0\)\)/.test(boardSrc) &&
-  /backgroundImage: `url\("\$\{app\.bgImage\}"\)`/.test(boardSrc));
+ok("NavBoard 卡片背景层：模糊 + 遮罩浓度钳制 0~90（v1.55.0 卡片级优先/组级回落 eff 变量）",
+  /Math\.min\(90, Math\.max\(0, effBgMask\)\)/.test(boardSrc) &&
+  /backgroundImage: `url\("\$\{effBgImage\}"\)`/.test(boardSrc) &&
+  /const effBgImage = app\.bgImage \|\| groupBg\?\.bgImage \|\| "";/.test(boardSrc));
 
 // --- NavPage 接线 ---
 ok("NavPage 过滤：非编辑态按 name/description/remark/url 匹配（大小写不敏感）",

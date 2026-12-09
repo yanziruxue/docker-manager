@@ -18,6 +18,22 @@
 
 ---
 
+## v1.55.0 — 2026-12-09（**main 分支 · 已构建**）
+
+### 新增：导航页设置与分区布局照搬 FlatNas（6 项全做）+ P0 修复 v1.54.0 归一化丢字段
+
+- **#1 页面设置弹窗分类侧栏**：`NavPageSettingsModal` 单列长表单 → 左侧分类侧栏（外观与背景 / 搜索栏 / 小组件 / 网格布局 / 网络与模式，照搬 FlatNas SettingsModal）+ 右侧内容区，弹窗 max-w-md → max-w-2xl。分区内部控件保持平铺铁律（无 select 下拉）。
+- **#2 分区设置弹窗段落式**：右侧配置按 FlatNas GroupSettingsModal 分段——📐 卡片布局 / 📐 布局与间距 / 📐 分组间距 / 🎨 卡片样式 / 🔷 图标形状 / 👥 分组设置。
+- **#3「已自定义」徽章 + 重置为全局默认**：任一外观字段偏离全局默认即显示 amber 徽章；「恢复默认」更名「重置为全局默认」。
+- **#4 组标题颜色**：NavGroup 新增 `titleColor`，颜色选择器 + 清除；NavBoard 分组标题生效。
+- **#5 自动隐藏标题**：NavGroup 新增 `autoHideTitle`；非编辑态悬停分组区域才显示组名（`group-hover/gsec`），编辑态恒显。
+- **#6 组级卡片背景**：NavGroup 新增 `bgImage/bgBlur/bgMask`，应用为组内所有卡片缺省背景（卡片级自带背景优先）；组级设置入口在「👥 分组设置」段（编辑目标分组用 Segmented 平铺切换）。
+- **★P0 修复（v1.54.0 遗漏）**：`server/nav-groups.ts#normalizeNavGroup` 归一化白名单未带 `grid/embed/bgImage/bgBlur/bgMask`——保存导航分组即剥掉这些字段，刷新后网格摆位 / iframe 卡片 / 卡片背景全部丢失。修复：新增 `pickGrid`（四值齐备且 x/y 非负才有效）与 `pickCardBg`（bgImage/bgBlur/bgMask 钳制）保留卡片字段；组级 `titleColor/autoHideTitle/背景三件套` 同步入组级归一化。
+- **门禁**：新增 `check-nav-flatnas.mjs`（22 PASS 含 2 类负向：服务端丢弃 grid / hideTitle 忘判 editMode）；check-nav-widgets 背景层锚点适配 eff 变量；check-nav 适配「分组设置」零残留注释措辞；test:gates **30 组**全绿；双 tsc 0 错。
+- **产物**：二进制 SHA `3cbb3524…5440`（130,747,584 B，zip/deb 内与 postject 逐字节一致、ELF `7f454c46`+e_machine=62、锚点 1.55.0、前端 base64 嵌入一致、bundle 含 pickGrid/pickCardBg/autoHideTitle）。zip 43,163,253 B、deb 42,879,244 B（data.tar.gz）。
+- **未完成 / 已知限制**：组级背景与分区外观无「应用到其他分区」联动（仅分区级 9 字段支持）；FlatNas「公开分组」未照搬（本仓库已有 isPublic 口径）。
+- **下一步**：无。
+
 ## v1.54.1 — 2026-12-09（**main 分支 · 已构建**）
 
 ### 优化：导航页卡片墙水平居中

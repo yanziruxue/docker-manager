@@ -7,6 +7,8 @@
  * v1.52.12：右侧新增「应用到其他分区」按钮，把当前分区的外观配置复制到其他分区。
  * v1.52.13：按钮改为下拉菜单——列出其他分区（选中即应用到该分区），最下方固定「全部分区」。
  * v1.52.9：新建分区自动带一个与分区同名的默认分组；分区下至少保留一个分组（禁止删最后一组）。
+ * v1.55.0：照搬 FlatNas 分组设置——右侧配置按段落分区（📐 布局与间距 / 🎨 卡片样式 / 🔷 图标形状 /
+ * 👥 分组设置）；「已自定义」徽章 + 重置为全局默认；组级设置（标题颜色 / 自动隐藏标题 / 组级卡片背景）。
  * 草稿仍经 onPreview 上抛给背景页实时渲染，仅 onSave(zones) 整体落盘。
  */
 import { useEffect, useRef, useState } from "react";
@@ -250,6 +252,29 @@ export function NavGroupSettingsModal({
   });
 
   const activeZone = draft.find((z) => z.id === selectedZoneId) || null;
+
+  // v1.55.0：组级设置编辑目标（照搬 FlatNas 分组设置）：默认当前分区首个分组，分区切换/分组删除后自动回落
+  const [editGroupId, setEditGroupId] = useState<string>("");
+  useEffect(() => {
+    if (!activeZone) { setEditGroupId(""); return; }
+    if (!activeZone.groups.some((g) => g.id === editGroupId)) setEditGroupId(activeZone.groups[0]?.id || "");
+  }, [activeZone, editGroupId]);
+  const editGroup = activeZone?.groups.find((g) => g.id === editGroupId) || null;
+
+  // v1.55.0：组级字段（标题颜色/自动隐藏/组级背景）按编辑目标分组写入
+  const patchGroup = (p: Partial<NavGroup>) =>
+    setDraft((prev) =>
+      prev.map((z) => (z.id === selectedZoneId ? { ...z, groups: z.groups.map((g) => (g.id === editGroupId ? { ...g, ...p } : g)) } : z)),
+    );
+
+  // v1.55.0：「已自定义」徽章（照搬 FlatNas）——任一外观字段偏离全局默认即视为已自定义
+  const APPEARANCE_KEYS = [
+    "cardLayout", "cardSize", "gridGap", "iconSize", "cardStyle", "iconShape",
+    "zoneFirstGroupGap", "groupCardGapTop", "groupCardGapBottom",
+  ] as const;
+  const isCustomized = activeZone
+    ? APPEARANCE_KEYS.some((k) => ((activeZone as any)[k] ?? (DEFAULT_APPEARANCE as any)[k]) !== (DEFAULT_APPEARANCE as any)[k])
+    : false;
 
   const patchZone = (p: Partial<NavZone>) =>
     setDraft((prev) => prev.map((z) => (z.id === selectedZoneId ? { ...z, ...p } : z)));
@@ -566,7 +591,13 @@ export function NavGroupSettingsModal({
                 </p>
 
                 <div className="flex items-center justify-between">
-                  <p className="text-[11px] font-semibold tracking-wide text-slate-500 uppercase">分区配置 · {activeZone.name}</p>
+                  <p className="text-[11px] font-semibold tracking-wide text-slate-500 uppercase flex items-center gap-1.5">
+                    分区配置 · {activeZone.name}
+                    {/* v1.55.0：「已自定义」徽章（照搬 FlatNas）——任一外观字段偏离全局默认即显示 */}
+                    {isCustomized && (
+                      <span className="text-[10px] px-2 py-0.5 bg-amber-100 text-amber-600 rounded-full font-medium tracking-normal">已自定义</span>
+                    )}
+                  </p>
                   <div className="flex items-center gap-1.5">
                     {/* v1.52.13：点击弹出下拉——列出其他分区（选中即应用到该分区），最下方「全部分区」；仅 1 个分区时禁用 */}
                     <div className="relative">
@@ -613,15 +644,15 @@ export function NavGroupSettingsModal({
                       type="button"
                       onClick={() => patchZone({ ...DEFAULT_APPEARANCE })}
                       className="inline-flex items-center gap-1 px-2 py-1 text-[11px] text-slate-500 border border-slate-200 rounded-lg hover:bg-slate-50"
-                      title="恢复该分区的外观默认设置"
+                      title="恢复该分区的外观默认设置（v1.55.0 照搬 FlatNas「重置为全局默认」）"
                     >
-                      <RotateCcw size={11} /> 恢复默认
+                      <RotateCcw size={11} /> 重置为全局默认
                     </button>
                   </div>
                 </div>
 
                 <section className="rounded-xl border border-slate-100 bg-slate-50/60 p-3">
-                  <p className="text-xs font-medium text-slate-600 mb-2">卡片布局</p>
+                  <p className="text-xs font-medium text-slate-600 mb-2">📐 卡片布局</p>
                   <Segmented
                     value={activeZone.cardLayout || "vertical"}
                     options={[
@@ -634,7 +665,7 @@ export function NavGroupSettingsModal({
                 </section>
 
                 <section className="rounded-xl border border-slate-100 bg-slate-50/60 p-3 space-y-2.5">
-                  <p className="text-xs font-medium text-slate-600">布局与间距（参照 FlatNas）</p>
+                  <p className="text-xs font-medium text-slate-600">📐 布局与间距（卡片间距 / 大小 / 图标）</p>
                   <SliderRow
                     label="卡片间距"
                     value={activeZone.gridGap ?? 16}
@@ -664,7 +695,7 @@ export function NavGroupSettingsModal({
 
                 {/* v1.52.4：分区级间距——首组距分区（仅第一个分组）+ 标题/卡片上下间距（全部分组） */}
                 <section className="rounded-xl border border-slate-100 bg-slate-50/60 p-3 space-y-2.5">
-                  <p className="text-xs font-medium text-slate-600">分组间距</p>
+                  <p className="text-xs font-medium text-slate-600">📐 分组间距</p>
                   <SliderRow
                     label="首组距分区"
                     value={activeZone.zoneFirstGroupGap ?? 20}
@@ -693,7 +724,7 @@ export function NavGroupSettingsModal({
                 </section>
 
                 <section className="rounded-xl border border-slate-100 bg-slate-50/60 p-3">
-                  <p className="text-xs font-medium text-slate-600 mb-2">卡片样式（参照 FlatNas）</p>
+                  <p className="text-xs font-medium text-slate-600 mb-2">🎨 卡片样式</p>
                   <Segmented
                     value={activeZone.cardStyle || "solid"}
                     options={CARD_STYLE_OPTIONS}
@@ -703,13 +734,102 @@ export function NavGroupSettingsModal({
                 </section>
 
                 <section className="rounded-xl border border-slate-100 bg-slate-50/60 p-3">
-                  <p className="text-xs font-medium text-slate-600 mb-2">图标形状（全部形状平铺，参照 FlatNas）</p>
+                  <p className="text-xs font-medium text-slate-600 mb-2">🔷 图标形状（全部形状平铺）</p>
                   {/* v1.52.5：10 种形状一次性平铺，不再收进下拉框 */}
                   <Segmented
                     value={activeZone.iconShape || "rounded"}
                     options={ICON_SHAPE_OPTIONS}
                     onChange={(v) => patchZone({ iconShape: v })}
                   />
+                </section>
+
+                {/* ===== v1.55.0 分组设置（照搬 FlatNas GroupSettingsModal）：标题颜色 / 自动隐藏标题 / 组级卡片背景 ===== */}
+                <section className="rounded-xl border border-slate-100 bg-slate-50/60 p-3 space-y-3">
+                  <p className="text-xs font-medium text-slate-600">👥 分组设置（照搬 FlatNas）</p>
+                  <div>
+                    <p className="text-[11px] text-slate-400 mb-1.5">编辑目标分组（点击切换，组级设置只作用于该组）</p>
+                    <Segmented
+                      value={editGroup?.id || ""}
+                      options={activeZone.groups.map((g) => ({ value: g.id, label: g.name }))}
+                      onChange={(v) => setEditGroupId(v)}
+                    />
+                  </div>
+                  {editGroup && (
+                    <>
+                      <div className="flex items-center gap-2">
+                        <span className="text-[12px] text-slate-500 w-20 flex-shrink-0">标题颜色</span>
+                        <input
+                          type="color"
+                          value={editGroup.titleColor || "#ffffff"}
+                          onChange={(e) => patchGroup({ titleColor: e.target.value })}
+                          className="w-8 h-8 rounded cursor-pointer border border-slate-200 p-0 bg-white"
+                          title="组标题文字颜色（导航页生效）"
+                        />
+                        {editGroup.titleColor && (
+                          <button
+                            type="button"
+                            onClick={() => patchGroup({ titleColor: undefined })}
+                            className="px-2 py-1 text-[11px] text-slate-500 border border-slate-200 rounded-lg hover:bg-slate-50"
+                          >
+                            清除颜色
+                          </button>
+                        )}
+                      </div>
+                      <label className="flex items-center justify-between cursor-pointer">
+                        <span className="text-[12px] text-slate-500">自动隐藏标题（悬停分组区域才显示组名）</span>
+                        <input
+                          type="checkbox"
+                          checked={editGroup.autoHideTitle === true}
+                          onChange={(e) => patchGroup({ autoHideTitle: e.target.checked })}
+                          className="accent-rose-500"
+                        />
+                      </label>
+                      <div className="border-t border-slate-100 pt-2.5">
+                        <p className="text-[12px] text-slate-500 mb-1.5">组级卡片背景（组内所有卡片缺省背景；卡片自带背景优先）</p>
+                        <input
+                          className="w-full px-2.5 py-1.5 text-[13px] border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-rose-500/30 focus:border-rose-400 bg-white text-slate-700"
+                          placeholder="背景图 URL（http(s)/data:，留空清除）"
+                          value={editGroup.bgImage || ""}
+                          onChange={(e) => patchGroup({ bgImage: e.target.value.trim() })}
+                        />
+                        {editGroup.bgImage && (
+                          <>
+                            <div className="flex items-center gap-2 mt-2">
+                              <span className="text-[12px] text-slate-500 w-16 flex-shrink-0">模糊</span>
+                              <input
+                                type="range"
+                                min={0}
+                                max={40}
+                                value={editGroup.bgBlur ?? 0}
+                                onChange={(e) => patchGroup({ bgBlur: Number(e.target.value) })}
+                                className="flex-1 accent-rose-500"
+                              />
+                              <span className="text-[11px] text-slate-500 w-12 text-right">{editGroup.bgBlur ?? 0}px</span>
+                            </div>
+                            <div className="flex items-center gap-2 mt-1.5">
+                              <span className="text-[12px] text-slate-500 w-16 flex-shrink-0">遮罩</span>
+                              <input
+                                type="range"
+                                min={0}
+                                max={90}
+                                value={editGroup.bgMask ?? 0}
+                                onChange={(e) => patchGroup({ bgMask: Number(e.target.value) })}
+                                className="flex-1 accent-rose-500"
+                              />
+                              <span className="text-[11px] text-slate-500 w-12 text-right">{editGroup.bgMask ?? 0}%</span>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => patchGroup({ bgImage: undefined, bgBlur: undefined, bgMask: undefined })}
+                              className="mt-2 px-2.5 py-1 text-[11px] text-slate-500 border border-slate-200 rounded-lg hover:bg-slate-50"
+                            >
+                              清除组级背景
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    </>
+                  )}
                 </section>
               </>
             )}

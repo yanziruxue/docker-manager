@@ -947,6 +947,16 @@ export interface NavGroup {
   /** 组图标（可选，同 NavAppItem.icon 规则） */
   icon?: string;
   apps: NavAppItem[];
+  /** 组标题文字色（v1.55.0，照搬 FlatNas titleColor；Hex，缺省白色） */
+  titleColor?: string;
+  /** 自动隐藏标题（v1.55.0，照搬 FlatNas autoHideTitle）：非编辑态悬停分组区域才显示组名 */
+  autoHideTitle?: boolean;
+  /** 组级卡片背景图（v1.55.0，照搬 FlatNas 组级背景；应用为组内所有卡片默认背景，卡片级自带背景优先） */
+  bgImage?: string;
+  /** 组级卡片背景模糊 px（v1.55.0，默认 0） */
+  bgBlur?: number;
+  /** 组级卡片背景遮罩浓度 %（v1.55.0，0~90，默认 0） */
+  bgMask?: number;
 }
 
 /**
