@@ -20,7 +20,7 @@ import { NavGroupSettingsModal } from "../components/NavGroupSettingsModal";
 import { NavPageSettingsModal } from "../components/NavPageSettingsModal";
 import { NavSidebar } from "../components/NavSidebar";
 import { NavBookmarkImportModal } from "../components/NavBookmarkImportModal";
-import { NavCalculator, NavCalendar, NavClock, NavCountdowns, NavQuote, NavSearchBar, NavTodos, NavWeatherWidget } from "../components/NavWidgets";
+import { NavCalculator, NavCalendar, NavClock, NavClockWeather, NavCountdowns, NavQuote, NavSearchBar, NavTodos, NavWeatherWidget } from "../components/NavWidgets";
 import { WeatherEffect } from "../components/WeatherEffect";
 import { getNavWeatherApi, listNavWallpapersApi, recordNavVisitApi } from "../api";
 import type { Container, NavAppGrid, NavAppItem, NavGroup, NavZone, NavPageSettings, NavNetworkMode, NavTheme } from "../types";
@@ -623,8 +623,15 @@ export function NavPage({ navZones, onSaveNavZones, containers, navPageSettings,
       )}
       {(settings.clockEnabled || settings.weatherCfg || (settings.countdowns || []).length > 0 || settings.calculatorEnabled || settings.quoteEnabled || settings.calendarEnabled || settings.todoEnabled) && (
         <div className="flex items-center gap-3 flex-wrap mb-2">
-          {settings.clockEnabled && <NavClock />}
-          {settings.weatherCfg && <NavWeatherWidget />}
+          {/* v1.59.0 照搬 FlatNas ClockWeatherWidget：时钟+天气双开时用动态渐变组合卡替代两张独立卡 */}
+          {settings.clockEnabled && settings.weatherCfg ? (
+            <NavClockWeather />
+          ) : (
+            <>
+              {settings.clockEnabled && <NavClock />}
+              {settings.weatherCfg && <NavWeatherWidget />}
+            </>
+          )}
           {settings.calculatorEnabled && <NavCalculator />}
           {settings.quoteEnabled && <NavQuote />}
           {settings.calendarEnabled && <NavCalendar />}

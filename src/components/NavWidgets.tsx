@@ -88,10 +88,10 @@ export function NavClock() {
   const week = ["日", "一", "二", "三", "四", "五", "六"][now.getDay()];
   const date = `${now.getFullYear()}年${now.getMonth() + 1}月${now.getDate()}日`;
   return (
-    <div className="bg-white/70 backdrop-blur-md rounded-2xl px-5 py-3 shadow-sm flex items-baseline gap-3" title={date}>
-      <span className="text-3xl font-bold text-slate-800 tabular-nums">{hh}:{mm}</span>
-      <span className="text-lg text-slate-400 tabular-nums">{ss}</span>
-      <span className="text-[12px] text-slate-500">{date} 周{week}</span>
+    <div className="bg-black/35 backdrop-blur border border-white/10 rounded-2xl px-5 py-3 text-white flex items-baseline gap-3" title={date}>
+      <span className="text-3xl font-bold tabular-nums">{hh}:{mm}</span>
+      <span className="text-lg text-white/50 tabular-nums">{ss}</span>
+      <span className="text-[12px] text-white/70">{date} 周{week}</span>
     </div>
   );
 }
@@ -116,16 +116,132 @@ export function NavWeatherWidget() {
     return () => { alive = false; clearInterval(t); };
   }, []);
   return (
-    <div className="bg-white/70 backdrop-blur-md rounded-2xl px-5 py-3 shadow-sm flex items-center gap-3" title={w && !w.ok ? w.error : "天气预报（服务端代理）"}>
+    <div className="bg-black/35 backdrop-blur border border-white/10 rounded-2xl px-5 py-3 flex items-center gap-3 text-white" title={w && !w.ok ? w.error : "天气预报（服务端代理）"}>
       <CloudSun size={26} className="text-amber-500 flex-shrink-0" />
       {w?.ok ? (
         <>
-          <span className="text-2xl font-bold text-slate-800 tabular-nums">{w.temp}℃</span>
-          <span className="text-[13px] text-slate-600">{w.text}{w.humidity !== undefined && !isNaN(w.humidity) ? ` · 湿度${w.humidity}%` : ""}</span>
+          <span className="text-2xl font-bold tabular-nums">{w.temp}℃</span>
+          <span className="text-[13px] text-white/85">{w.text}{w.humidity !== undefined && !isNaN(w.humidity) ? ` · 湿度${w.humidity}%` : ""}</span>
         </>
       ) : (
         <span className="text-[12px] text-slate-400">{w && !w.ok ? w.error : "天气加载中…"}</span>
       )}
+    </div>
+  );
+}
+
+// ============ v1.59.0 时钟+天气组合卡（照搬 FlatNas ClockWeatherWidget） ============
+
+/** FlatNas 天气类型 → 渐变背景（ClockWeatherWidget bgClass 真实映射） */
+const CW_BG: Record<string, string> = {
+  sunny: "from-blue-400 via-blue-300 to-orange-200",
+  "clear-night": "from-indigo-900 via-purple-900 to-slate-900",
+  cloudy: "from-slate-400 via-slate-300 to-gray-200",
+  rain: "from-slate-700 via-blue-900 to-slate-800",
+  snow: "from-blue-100 via-white to-blue-50",
+  fog: "from-gray-500 via-slate-400 to-zinc-400",
+  default: "from-blue-500 via-indigo-500 to-purple-500",
+};
+
+/** 天气文本 → FlatNas 天气类型（含昼夜判定） */
+function weatherTypeOf(text: string, hour: number): string {
+  const t = text || "";
+  if (t.includes("雪")) return "snow";
+  if (t.includes("雨")) return "rain";
+  if (t.includes("雾") || t.includes("霾")) return "fog";
+  if (t.includes("雷") || t.includes("云") || t.includes("阴")) return "cloudy";
+  if (t.includes("晴")) return hour < 6 || hour >= 18 ? "clear-night" : "sunny";
+  return "default";
+}
+
+/** 组合卡动画 keyframes（FlatNas animate-spin-slow / twinkle / float-slow） */
+const CW_KEYFRAMES = `
+@keyframes cw-spin-slow { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+@keyframes cw-twinkle { 0%, 100% { opacity: 0.3; } 50% { opacity: 1; } }
+@keyframes cw-float-slow { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(-24px); } }
+`;
+
+/** 时钟+天气组合卡：动态渐变背景（昼夜/雨雪云雾）+ 居中大时间 + 天气文本 + 左下大温度；时钟/天气双开关齐备时替代两张独立卡 */
+export function NavClockWeather() {
+  const [now, setNow] = useState(() => new Date());
+  const [w, setW] = useState<WeatherData | null>(null);
+  useEffect(() => {
+    const t = setInterval(() => setNow(new Date()), 1000);
+    let alive = true;
+    const load = () => getNavWeatherApi().then((r) => alive && setW(r)).catch(() => alive && setW({ ok: false, provider: "" }));
+    load();
+    const tw = setInterval(load, 30 * 60 * 1000);
+    return () => { alive = false; clearInterval(t); clearInterval(tw); };
+  }, []);
+  const hour = now.getHours();
+  const wType = weatherTypeOf(w?.ok ? w?.text || "" : "", hour);
+  const bgCls = CW_BG[wType] || CW_BG.default;
+  const isBright = wType === "snow" || wType === "cloudy" || wType === "fog";
+  const hh = String(now.getHours()).padStart(2, "0");
+  const mm = String(now.getMinutes()).padStart(2, "0");
+  const week = ["日", "一", "二", "三", "四", "五", "六"][now.getDay()];
+  const date = `${now.getFullYear()}年${now.getMonth() + 1}月${now.getDate()}日 周${week}`;
+  const sunny = wType === "sunny";
+  const night = wType === "clear-night";
+  return (
+    <div
+      className="relative overflow-hidden text-white select-none transition-all duration-500 rounded-2xl w-[240px] h-[140px] shadow-lg"
+      title={`时钟与天气（FlatNas 组合卡）${w && !w.ok ? " · 天气服务不可用" : ""}`}
+    >
+      <style>{CW_KEYFRAMES}</style>
+      {/* 动态渐变背景层 */}
+      <div className={`absolute inset-0 transition-colors duration-1000 ease-in-out bg-gradient-to-br ${bgCls}`}>
+        {/* 晴天：右上慢旋转太阳 */}
+        {sunny && (
+          <svg viewBox="0 0 100 100" fill="none" className="absolute -top-8 -right-8 w-40 h-40 opacity-30" style={{ animation: "cw-spin-slow 24s linear infinite" }}>
+            <circle cx="50" cy="50" r="20" fill="yellow" />
+            <path d="M50 10V20 M50 80V90 M10 50H20 M80 50H90 M22 22L29 29 M71 71L78 78 M22 78L29 71 M71 29L78 22" stroke="yellow" strokeWidth="4" strokeLinecap="round" />
+          </svg>
+        )}
+        {/* 夜晚：月亮 + 闪烁星点 */}
+        {night && (
+          <>
+            <svg viewBox="0 0 24 24" fill="currentColor" className="absolute top-8 right-8 w-12 h-12 text-yellow-100 opacity-80 animate-pulse">
+              <path d="M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36a5.389 5.389 0 0 1-4.4 2.26 5.403 5.403 0 0 1-3.14-9.8c-.44-.06-.9-.1-1.36-.1z" />
+            </svg>
+            {[[25, 25, 0], [75, 33, 75], [30, 70, 150], [60, 60, 225]].map(([top, left, delay], i) => (
+              <span key={i} className="absolute w-1 h-1 bg-white rounded-full" style={{ top: `${top}%`, left: `${left}%`, animation: `cw-twinkle 2.4s ease-in-out ${delay}ms infinite` }} />
+            ))}
+          </>
+        )}
+        {/* 多云/雨/雾：飘动云朵 */}
+        {wType === "cloudy" || wType === "rain" || wType === "fog" ? (
+          <svg viewBox="0 0 24 24" fill="currentColor" className="absolute top-3 -right-10 w-28 h-16 opacity-40 text-white" style={{ animation: "cw-float-slow 9s ease-in-out infinite" }}>
+            <path d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96z" />
+          </svg>
+        ) : null}
+      </div>
+      {/* 中部：绝对居中大时间 + 天气文本 */}
+      <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none pt-7">
+        <div className={`text-3xl font-bold tracking-tighter font-mono leading-none bg-gradient-to-b from-white to-white/80 bg-clip-text text-transparent ${isBright ? "drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]" : "drop-shadow-lg"}`}>
+          {hh}:{mm}
+        </div>
+        <div className="flex items-center gap-2 mt-2">
+          <span className="text-sm font-medium opacity-90 drop-shadow-md">{w?.ok ? w?.text || "—" : date}</span>
+          {(sunny || night) && <span className="w-1.5 h-1.5 rounded-full bg-green-400 shadow-[0_0_8px_rgba(74,222,128,0.6)]" />}
+        </div>
+      </div>
+      {/* 底部：左日期/大温度 */}
+      <div className="absolute bottom-2 left-3 right-3 flex items-end justify-between">
+        <div className="flex flex-col justify-end">
+          {w?.ok ? (
+            <div className="text-2xl font-bold tracking-tight drop-shadow-md leading-none">
+              {w?.temp}<span className="text-base align-top">°</span>
+            </div>
+          ) : (
+            <div className="text-[11px] opacity-80 drop-shadow-md">{date}</div>
+          )}
+        </div>
+        <div className="flex flex-col items-end text-[11px] font-medium opacity-80">
+          <span>{date.slice(5)}</span>
+          {w?.ok && !isNaN(w?.humidity ?? NaN) && <span>💧 {w?.humidity}%</span>}
+        </div>
+      </div>
     </div>
   );
 }
@@ -163,8 +279,8 @@ export function NavCountdowns({ items }: { items: NavCountdown[] }) {
                 ? "就是今天"
                 : `已过 ${-days} 天`;
         return (
-          <div key={c.id} className="bg-white/70 backdrop-blur-md rounded-2xl px-5 py-3 shadow-sm flex flex-col justify-center min-w-[120px]" title={`${c.title}（${c.date}）`}>
-            <span className="text-[12px] text-slate-500 truncate">{c.title}</span>
+          <div key={c.id} className="bg-black/35 backdrop-blur border border-white/10 rounded-2xl px-5 py-3 flex flex-col justify-center min-w-[120px] text-white" title={`${c.title}（${c.date}）`}>
+            <span className="text-[12px] text-white/70 truncate">{c.title}</span>
             <span className="text-xl font-bold text-fuchsia-600 tabular-nums">{label}</span>
           </div>
         );
@@ -232,8 +348,8 @@ export function NavCalculator() {
     setFresh(false);
   };
   return (
-    <div className="bg-white/70 backdrop-blur-md rounded-2xl p-3 shadow-sm w-[220px]" title="计算器（FlatNas 小组件）">
-      <div className="text-right text-2xl font-bold text-slate-800 tabular-nums truncate mb-2 px-1" title={display}>{display}</div>
+    <div className="bg-black/35 backdrop-blur border border-white/10 rounded-2xl p-3 w-[220px] text-white" title="计算器（FlatNas 小组件）">
+      <div className="text-right text-2xl font-bold tabular-nums truncate mb-2 px-1" title={display}>{display}</div>
       <div className="grid grid-cols-4 gap-1.5">
         {CALC_KEYS.flat().map((k) => (
           <button
@@ -243,8 +359,8 @@ export function NavCalculator() {
             className={`h-9 rounded-lg text-[14px] font-medium transition-colors ${
               k === "=" ? "bg-fuchsia-500 text-white hover:bg-fuchsia-600"
                 : ["+", "-", "×", "÷"].includes(k) ? "bg-rose-50 text-rose-600 hover:bg-rose-100"
-                  : k === "C" || k === "±" || k === "%" || k === "⌫" ? "bg-slate-100 text-slate-500 hover:bg-slate-200"
-                    : "bg-white text-slate-700 hover:bg-slate-50 border border-slate-100"
+                  : k === "C" || k === "±" || k === "%" || k === "⌫" ? "bg-white/15 text-white/70 hover:bg-white/25"
+                    : "bg-white/10 text-white hover:bg-white/20 border border-white/10"
             }`}
           >
             {k}
@@ -307,11 +423,11 @@ export function NavQuote() {
   for (let i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) >>> 0;
   const q = QUOTES[h % QUOTES.length];
   return (
-    <div className="bg-white/70 backdrop-blur-md rounded-2xl px-5 py-3 shadow-sm max-w-[360px] flex items-center gap-3" title="每日一言（按日期轮换）">
+    <div className="bg-black/35 backdrop-blur border border-white/10 rounded-2xl px-5 py-3 max-w-[360px] flex items-center gap-3 text-white" title="每日一言（按日期轮换）">
       <Quote size={20} className="text-fuchsia-400 flex-shrink-0" />
       <div className="min-w-0">
-        <p className="text-[13px] text-slate-700 leading-snug">{q.t}</p>
-        <p className="text-[11px] text-slate-400 mt-0.5">—— {q.a}</p>
+        <p className="text-[13px] leading-snug">{q.t}</p>
+        <p className="text-[11px] text-white/40 mt-0.5">—— {q.a}</p>
       </div>
     </div>
   );
@@ -340,11 +456,11 @@ export function NavCalendar() {
     ...Array.from({ length: daysInMonth }, (_, i) => new Date(year, month, i + 1)),
   ];
   return (
-    <div className="bg-white/70 backdrop-blur-md rounded-2xl px-4 py-3 shadow-sm w-[252px]" title="日历（农历/节气/节日）">
+    <div className="bg-black/35 backdrop-blur border border-white/10 rounded-2xl px-4 py-3 w-[252px] text-white" title="日历（农历/节气/节日）">
       {view === "bar" ? (
         <button type="button" onClick={() => setView("month")} className="w-full text-left" title="点击展开月视图">
-          <p className="text-[12px] text-slate-500">{today.getFullYear()}年{today.getMonth() + 1}月{today.getDate()}日 周{WEEK_LABELS[today.getDay()]}</p>
-          <p className="text-[15px] font-semibold text-slate-800">
+          <p className="text-[12px] text-white/60">{today.getFullYear()}年{today.getMonth() + 1}月{today.getDate()}日 周{WEEK_LABELS[today.getDay()]}</p>
+          <p className="text-[15px] font-semibold">
             {todayLunar ? `${todayLunar.yearName} ${todayLunar.dayName}` : "农历不可用"}
             <span className="ml-2 text-[12px] font-normal text-fuchsia-500">{todayTag}</span>
           </p>
@@ -352,15 +468,15 @@ export function NavCalendar() {
       ) : (
         <div>
           <div className="flex items-center justify-between mb-2">
-            <button type="button" onClick={() => setCursor(new Date(year, month - 1, 1))} className="px-2 py-0.5 text-slate-500 hover:text-rose-600 text-sm" title="上个月">‹</button>
-            <button type="button" onClick={() => setView("bar")} className="text-[13px] font-semibold text-slate-700 hover:text-rose-600" title="收起为紧凑条">
+            <button type="button" onClick={() => setCursor(new Date(year, month - 1, 1))} className="px-2 py-0.5 text-white/60 hover:text-white text-sm" title="上个月">‹</button>
+            <button type="button" onClick={() => setView("bar")} className="text-[13px] font-semibold text-white hover:text-white/80" title="收起为紧凑条">
               {year}年{month + 1}月
             </button>
-            <button type="button" onClick={() => setCursor(new Date(year, month + 1, 1))} className="px-2 py-0.5 text-slate-500 hover:text-rose-600 text-sm" title="下个月">›</button>
+            <button type="button" onClick={() => setCursor(new Date(year, month + 1, 1))} className="px-2 py-0.5 text-white/60 hover:text-white text-sm" title="下个月">›</button>
           </div>
           <div className="grid grid-cols-7 gap-y-0.5 text-center">
             {WEEK_LABELS.map((w) => (
-              <span key={w} className="text-[11px] text-slate-400">{w}</span>
+              <span key={w} className="text-[11px] text-white/40">{w}</span>
             ))}
             {cells.map((d, i) => {
               if (!d) return <span key={`e${i}`} />;
@@ -373,7 +489,7 @@ export function NavCalendar() {
                   className={`text-[11px] leading-tight rounded-md px-0.5 py-0.5 truncate ${
                     isToday ? "bg-fuchsia-500 text-white font-semibold"
                       : di.fest ? "text-rose-500 font-medium"
-                        : di.weekend ? "text-rose-400" : "text-slate-600"
+                        : di.weekend ? "text-rose-300" : "text-white/80"
                   }`}
                   title={`${d.getDate()}日${di.lunar ? ` · 农历${di.lunar.monthName}${di.lunar.dayName}` : ""}${di.term ? ` · ${di.term}` : ""}${di.fest ? ` · ${di.fest}` : ""}`}
                 >
@@ -382,7 +498,7 @@ export function NavCalendar() {
               );
             })}
           </div>
-          <p className="text-[10px] text-slate-400 mt-1.5 leading-tight">
+          <p className="text-[10px] text-white/40 mt-1.5 leading-tight">
             格内显示农历日 / 节气 / 节日（优先级：节日 &gt; 节气 &gt; 农历）；法定调休安排以官方公告为准。
           </p>
         </div>
@@ -419,7 +535,7 @@ export function NavTodos() {
   const remove = (id: string) => persist(items.filter((t) => t.id !== id));
   const doneCount = items.filter((t) => t.done).length;
   return (
-    <div className="bg-white/70 backdrop-blur-md rounded-2xl px-4 py-3 shadow-sm w-[260px]" title="待办 / 备忘录（服务端落盘，多端一致）">
+    <div className="bg-black/35 backdrop-blur border border-white/10 rounded-2xl px-4 py-3 w-[260px] text-white" title="待办 / 备忘录（服务端落盘，多端一致）">
       <div className="flex items-center gap-1.5 mb-2">
         <input
           value={input}
@@ -427,7 +543,7 @@ export function NavTodos() {
           onKeyDown={(e) => { if (e.key === "Enter") add(); }}
           placeholder="记点什么，回车添加…"
           maxLength={500}
-          className="flex-1 min-w-0 px-2 py-1 text-[12px] bg-white border border-slate-200 rounded-lg text-slate-700 focus:outline-none focus:border-rose-300"
+          className="flex-1 min-w-0 px-2 py-1 text-[12px] bg-white/10 border border-white/15 rounded-lg text-white placeholder:text-white/40 focus:outline-none focus:border-white/40"
         />
         <button
           type="button"
@@ -441,9 +557,9 @@ export function NavTodos() {
       </div>
       <div className="max-h-[168px] overflow-y-auto space-y-1">
         {!loaded ? (
-          <p className="text-[11px] text-slate-400 py-2">待办加载中…</p>
+          <p className="text-[11px] text-white/50 py-2">待办加载中…</p>
         ) : items.length === 0 ? (
-          <p className="text-[11px] text-slate-400 py-2">还没有待办，随手记一条吧</p>
+          <p className="text-[11px] text-white/50 py-2">还没有待办，随手记一条吧</p>
         ) : (
           items.map((t) => (
             <div key={t.id} className="flex items-center gap-1.5 group/td">
@@ -458,7 +574,7 @@ export function NavTodos() {
                 {t.done && <span className="text-white text-[9px] leading-none">✓</span>}
               </button>
               <span
-                className={`flex-1 min-w-0 text-[12px] truncate ${t.done ? "text-slate-400 line-through" : "text-slate-700"}`}
+                className={`flex-1 min-w-0 text-[12px] truncate ${t.done ? "text-white/40 line-through" : "text-white/90"}`}
                 title={t.text}
               >
                 {t.text}
@@ -466,7 +582,7 @@ export function NavTodos() {
               <button
                 type="button"
                 onClick={() => remove(t.id)}
-                className="p-0.5 text-slate-300 hover:text-red-500 opacity-0 group-hover/td:opacity-100 transition-opacity flex-shrink-0"
+                className="p-0.5 text-white/40 hover:text-red-300 opacity-0 group-hover/td:opacity-100 transition-opacity flex-shrink-0"
                 title="删除待办"
               >
                 <X size={12} />
@@ -476,7 +592,7 @@ export function NavTodos() {
         )}
       </div>
       {loaded && items.length > 0 && (
-        <p className="text-[10px] text-slate-400 mt-1.5">共 {items.length} 条 · 已完成 {doneCount}</p>
+        <p className="text-[10px] text-white/40 mt-1.5">共 {items.length} 条 · 待完成 {items.length - doneCount}</p>
       )}
     </div>
   );

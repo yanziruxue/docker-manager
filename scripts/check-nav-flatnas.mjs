@@ -232,6 +232,24 @@ ok("NavSearchBar 胶囊样式对齐（居中 mx-auto bg-white/90 backdrop-blur-m
   widgetsSrc.includes("shadow-lg hover:shadow-xl transition-shadow rounded-full bg-white/90 backdrop-blur-md") &&
   widgetsSrc.includes('flex justify-center mb-4'));
 
+// ============ v1.59.0 批次 B 小组件样式对齐（照搬 FlatNas 真实 widget 源码） ============
+ok("NavClockWeather 组合卡：bgClass 渐变映射照搬 + 三类动画 + 居中 font-mono 大时间 + 左下大温度",
+  /CW_BG: Record<string, string> = \{/.test(widgetsSrc) &&
+  widgetsSrc.includes("from-blue-400 via-blue-300 to-orange-200") &&
+  widgetsSrc.includes("from-indigo-900 via-purple-900 to-slate-900") &&
+  widgetsSrc.includes('weatherTypeOf(w?.ok ? w?.text || "" : "", hour)') &&
+  // 负向锚点：函数体内不得出现「恒返回 default」的早退注入
+  !widgetsSrc.includes('if (true) return "default"') &&
+  widgetsSrc.includes("cw-spin-slow 24s linear infinite") &&
+  widgetsSrc.includes("cw-twinkle") && widgetsSrc.includes("cw-float-slow") &&
+  widgetsSrc.includes("bg-clip-text text-transparent"));
+ok("NavPage 时钟+天气双开时组合卡替代独立卡",
+  navPageSrc.includes("settings.clockEnabled && settings.weatherCfg ? (") &&
+  navPageSrc.includes("<NavClockWeather />"));
+ok("小部件统一 FlatNas 暗色半透明卡（bg-black/35 + border-white/10）",
+  (widgetsSrc.match(/bg-black\/35 backdrop-blur border border-white\/10/g) || []).length >= 5 &&
+  widgetsSrc.includes("待完成"));
+
 // ============ ② 负向自检 ============
 console.log("\n== ② 负向自检（进程级注入 → 重跑本门禁应 exit 1） ==");
 const SELF = fileURLToPath(import.meta.url);
@@ -282,6 +300,12 @@ const NEGATIVES = [
     file: "server/nav-page-settings.ts",
     inject: (s) => s.replace("if (HOVER_EFFECTS.has(o.hoverEffect)) out.hoverEffect = o.hoverEffect;",
                              "if (o.hoverEffect) out.hoverEffect = o.hoverEffect;"),
+  },
+  {
+    name: "注入组合卡天气类型映射失效（恒为默认渐变回归）",
+    file: "src/components/NavWidgets.tsx",
+    inject: (s) => s.replace('function weatherTypeOf(text: string, hour: number): string {',
+                             'function weatherTypeOf(text: string, hour: number): string { if (true) return "default";'),
   },
 ];
 

@@ -18,6 +18,16 @@
 
 ---
 
+## v1.59.0 — 2026-12-09（**main 分支 · 已构建**）
+
+**照搬 FlatNas 批次 B：小组件样式对齐（基于 FlatNas/ 真实 widget 源码移植）**
+
+- **时钟+天气组合卡**（照搬 ClockWeatherWidget）：时钟与天气双开时替代两张独立卡——动态渐变背景按天气类型切换（晴/晴夜/多云/雨/雪/雾六套映射照搬 bgClass），晴天右上慢旋转太阳 SVG、晴天夜月亮+四星闪烁、云雨雾飘动云朵（cw-spin-slow/cw-twinkle/cw-float-slow 自研 keyframes）；居中 font-mono 渐变大时间 + 天气文本 + 绿点状态灯，左下大温度 + 右下日期/湿度。
+- **小部件统一 FlatNas 暗色半透明卡**：时钟/天气/日历/待办/计算器/每日一言/倒计时全部改为 `bg-black/35 backdrop-blur border-white/10` 白字风格（FlatNas widget.opacity=0.35 同款），待办头部改「N 待完成」口径。
+- 门禁：check-nav-flatnas **59 PASS**（批次 B 3 正向 + 1 负向：组合卡天气类型映射失效注入检出）；test:gates 30 组全绿、双 tsc 0 错。
+- 产物：二进制 SHA `587a515a…7b90`（130,813,120 B），zip/deb 内一致、ELF/锚点 1.59.0/前端 base64 嵌入全 PASS；zip 43,189,397 B、deb 42,904,700 B。
+
+
 ## v1.58.0 — 2026-12-09（**main 分支 · 已构建**）
 
 **照搬 FlatNas 批次 A：视觉核心对齐（基于 FlatNas/ 真实前端源码 1:1 移植）**
