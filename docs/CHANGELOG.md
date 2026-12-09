@@ -18,6 +18,14 @@
 
 ---
 
+## v1.53.19 — 2026-12-09（**main 分支 · 已构建**）
+
+### 变更：移除图标 / 壁纸目录绑定，固定 `<data>/图标` 与 `<data>/壁纸`
+
+- **已完成**：回退 v1.53.18 的双目录绑定能力（用户拍板）。服务端 `boundCustomIconDir()` 固定走 `ICON_LIB_DIR`（`<data>/图标`）、`boundWallpaperDir()` 固定走 `WALLPAPER_DIR_DEFAULT`（`<data>/壁纸`）；`resolveWallpaperDir` 签名简化为单参固定目录；`nav-page-settings` 删 `wallpaperDir` 归一化（旧值下次保存自然丢弃）；`settings.json → modal.iconDir` 恢复 @deprecated（不再被消费，保留兼容旧配置）；设置中心「图像管理」删两个「目录绑定」表单与保存函数（`saveWallpaperDir`/`saveIconDir`），保留壁纸/图标列表、上传、删除与当前目录展示。门禁同步：`check-wallpapers` 改固定语义 + 绑定 UI 零残留断言（42 PASS）、`check-custom-icons` 回固定语义（104 PASS）。双 tsc 0 错，`test:gates` **28 组**全绿。
+- **未完成 / 已知限制**：无。
+- **下一步**：无。
+
 ## v1.53.18 — 2026-12-09（**main 分支 · 已构建**）
 
 ### 新增：壁纸文件夹本地轮播（照搬 Infinity 新标签页 / FlatNas，选定项）

@@ -6,7 +6,8 @@
  *   ① 真实执行 server/wallpapers.ts 纯函数（esbuild data URL）：
  *      文件名净化 / 重名去重 / Content-Type 扩展名映射 / 取图路径校验（穿越/越界/白名单/超限）；
  *   ② 源码接线锚点：4 个路由（列表/上传/删除/取图）、默认目录 <data>/壁纸 启动即建、
- *      nav-page-settings 轮播字段归一化（bgMode/bgRotateSec/bgRotateRandom/wallpaperDir）、
+ *      目录固定（v1.53.19 移除绑定：无 wallpaperDir 归一化/绑定 UI 零残留）、
+ *      nav-page-settings 轮播字段归一化（bgMode/bgRotateSec/bgRotateRandom）、
  *      NavPage 双图层交叉淡入 + 预加载防闪烁、页面设置轮播 UI、设置中心图像管理；
  *   ③ 进程级负向自检（2 类注入 → 子进程 exit 1 → 还原）。
  *
@@ -102,8 +103,8 @@ const typesSrc = read("src/types.ts");
 ok("paths.ts 默认壁纸目录 <data>/壁纸 并启动即建",
   pathsSrc.includes('export const WALLPAPER_DIR_DEFAULT = path.join(DATA_DIR, "壁纸")') &&
   pathsSrc.includes("COMPOSE_DIR, ICON_LIB_DIR, WALLPAPER_DIR_DEFAULT"));
-ok("index.ts boundWallpaperDir：nav-page-settings.wallpaperDir 绑定优先、空回落默认",
-  /wallpaperDir;[\s\S]{0,120}resolveWallpaperDir\(raw, WALLPAPER_DIR_DEFAULT\)/.test(indexSrc));
+ok("index.ts boundWallpaperDir 固定走 WALLPAPER_DIR_DEFAULT（v1.53.19 移除绑定）",
+  /function boundWallpaperDir\(\) \{\s*return resolveWallpaperDir\(WALLPAPER_DIR_DEFAULT\);\s*\}/.test(indexSrc));
 ok("index.ts 注册 4 个壁纸路由（列表/上传/删除/取图）",
   indexSrc.includes('app.get("/api/nav-wallpapers"') &&
   indexSrc.includes('"/api/nav-wallpapers/upload"') &&
@@ -125,12 +126,12 @@ ok("nav-page-settings.ts 轮播间隔钳制 10~86400 默认 300",
   /num\(o\.bgRotateSec, 10, 86400, 300\)/.test(npsSrc));
 ok("nav-page-settings.ts 随机轮播仅显式 true 开启（默认顺序）",
   npsSrc.includes("if (o.bgRotateRandom === true)"));
-ok("nav-page-settings.ts wallpaperDir 绑定目录原样落盘（空 = 默认）",
-  /wallpaperDir === "string"[\s\S]{0,80}trim\(\)\.slice\(0, 500\)/.test(npsSrc));
+ok("nav-page-settings.ts wallpaperDir 归一化已移除（v1.53.19 零残留）",
+  !npsSrc.includes("wallpaperDir"));
 
-ok("types.ts NavPageSettings 含 4 个轮播字段",
+ok("types.ts NavPageSettings 含 3 个轮播字段（无 wallpaperDir）",
   typesSrc.includes("bgMode?: NavBgMode") && typesSrc.includes("bgRotateSec?: number") &&
-  typesSrc.includes("bgRotateRandom?: boolean") && typesSrc.includes("wallpaperDir?: string"));
+  typesSrc.includes("bgRotateRandom?: boolean") && !typesSrc.includes("wallpaperDir?: string"));
 ok("api.ts 封装壁纸 API（列表/上传/删除）",
   apiSrc.includes("export function listNavWallpapersApi") &&
   apiSrc.includes("export async function uploadWallpaperApi") &&
@@ -160,8 +161,11 @@ ok("页面设置默认 bgMode=single（旧数据零影响）",
 ok("Settings 图像管理：壁纸列表 + 上传 + 删除二次确认",
   settingsSrc.includes("listNavWallpapersApi") && settingsSrc.includes("uploadWallpaperApi") &&
   /setConfirmDelWp\(\{ name: w\.name \}\)/.test(settingsSrc));
-ok("Settings 图像管理：壁纸目录绑定显式保存（nav-page-settings 独立通道）",
-  settingsSrc.includes("saveWallpaperDir") && /saveNavPageSettingsApi\(\{ \.\.\.cur, wallpaperDir: wpDirDraft\.trim\(\) \}\)/.test(settingsSrc));
+ok("Settings 图像管理：壁纸/图标目录绑定 UI 零残留（v1.53.19 移除）",
+  !settingsSrc.includes("saveWallpaperDir") && !settingsSrc.includes("saveIconDir") &&
+  !settingsSrc.includes("wpDirDraft") && !settingsSrc.includes("iconDirDraft") &&
+  !settingsSrc.includes('update("modal", "iconDir"') &&
+  !settingsSrc.includes("绑定服务端数据目录"));
 ok("Settings 图像管理：图标列表复用 /api/custom-icons",
   settingsSrc.includes("listCustomIconsApi"));
 ok("Settings 图像管理分区已注册（sections 数组）",

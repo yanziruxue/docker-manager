@@ -30,7 +30,7 @@ export const COMPOSE_DIR = path.join(DATA_DIR, "dockercompose");
  */
 export const ICON_LIB_DIR = path.join(DATA_DIR, "图标");
 
-/** 导航页壁纸默认目录（v1.53.18）：<data>/壁纸；可经 nav-page-settings.wallpaperDir 绑定自定义绝对路径 */
+/** 导航页壁纸目录（v1.53.18；v1.53.19 起固定）：<data>/壁纸 */
 export const WALLPAPER_DIR_DEFAULT = path.join(DATA_DIR, "壁纸");
 
 /** 解析数据文件路径（<data>/...） */

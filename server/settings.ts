@@ -197,10 +197,8 @@ const DEFAULT_SETTINGS = {
      */
     engineSwitchTimeout: 30,
     /**
-     * 自定义图标库目录（v1.50.32，设置中心 → 图像管理）。
-     * 运行本服务机器上的**绝对路径**；留空 = 默认 <data>/图标（ICON_LIB_DIR，EROFS 默认安全）。
-     * v1.53.1 曾固定为 ICON_LIB_DIR；v1.53.18 恢复可绑定（非空生效，非法路径自动回落默认）。
-     * 绑定后按名称自动匹配图标，格式优先级 png > jpg/jpeg > ico > 其他。
+     * 自定义图标库目录（v1.50.32 引入）。
+     * @deprecated v1.53.19 起图标库目录再次固定为 <data>/图标（ICON_LIB_DIR），此字段不再被消费（保留仅为兼容旧 settings.json）。
      */
     iconDir: "",
     /**

@@ -50,9 +50,7 @@ function normalizeNavPageSettings(v: any): Record<string, unknown> {
   if (rotateSec !== 300) out.bgRotateSec = rotateSec;
   // 随机轮播：仅显式 true 开启（默认顺序）
   if (o.bgRotateRandom === true) out.bgRotateRandom = true;
-  // 壁纸目录绑定：绝对路径原始串（校验在使用时进行，原样落盘便于回显编辑）；空 = 默认 <data>/壁纸
-  const wpDir = typeof o.wallpaperDir === "string" ? o.wallpaperDir.trim().slice(0, 500) : "";
-  if (wpDir) out.wallpaperDir = wpDir;
+  // v1.53.19：壁纸目录绑定已移除（目录固定 <data>/壁纸），旧配置值归一化时自然丢弃
   return out;
 }
 

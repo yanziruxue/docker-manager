@@ -1001,8 +1001,6 @@ export interface NavPageSettings {
   bgRotateSec?: number;
   /** 随机轮播（v1.53.18，默认 false 顺序播放）；仅 bgMode=rotate 时生效 */
   bgRotateRandom?: boolean;
-  /** 壁纸目录绑定（v1.53.18，运行服务机器上的绝对路径；空 = 默认 <data>/壁纸） */
-  wallpaperDir?: string;
   /** 环境天气效果 */
   weather?: NavWeather;
   /** 白昼模式 */

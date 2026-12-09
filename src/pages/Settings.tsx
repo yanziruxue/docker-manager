@@ -160,8 +160,6 @@ import {
   listNavWallpapersApi,
   uploadWallpaperApi,
   removeWallpaperApi,
-  fetchNavPageSettings,
-  saveNavPageSettingsApi,
   type WallpaperEntry,
 } from "../api";
 import { copyText, selectNodeText } from "../lib/clipboard";
@@ -2220,19 +2218,14 @@ export function Settings({ settings, activeEngineId, engines, onActiveEngineChan
     setTags(tags.map((t) => (t.id === id ? { ...t, ...patch } : t)));
   const removeTag = (id: string) => setTags(tags.filter((t) => t.id !== id));
 
-  // ============ 图像管理（v1.53.18：壁纸库 + 图标库 双列表与目录绑定） ============
+  // ============ 图像管理（v1.53.18：壁纸库 + 图标库 双列表；v1.53.19 起目录固定 <data>/壁纸 与 <data>/图标，不再绑定） ============
   /** 壁纸条目（按修改时间倒序 = 顺序轮播序） */
   const [wpEntries, setWpEntries] = useState<WallpaperEntry[]>([]);
-  /** 壁纸目录输入框草稿（保存到 nav-page-settings.wallpaperDir；空 = 默认 <data>/壁纸） */
-  const [wpDirDraft, setWpDirDraft] = useState("");
   const [wpBoundDir, setWpBoundDir] = useState("");
-  const [wpDefaultDir, setWpDefaultDir] = useState("");
   const [wpError, setWpError] = useState("");
   const [wpBusy, setWpBusy] = useState(false);
   /** 图标库条目（复用 /api/custom-icons 清单） */
   const [iconEntries, setIconEntries] = useState<Array<{ name: string; url: string }>>([]);
-  /** 图标目录输入框草稿（update("modal","iconDir") 落 settings.json；空 = 默认 <data>/图标） */
-  const [iconDirDraft, setIconDirDraft] = useState("");
   const [iconBoundDir, setIconBoundDir] = useState("");
   const [iconError, setIconError] = useState("");
   const [iconWarn, setIconWarn] = useState("");
@@ -2243,7 +2236,7 @@ export function Settings({ settings, activeEngineId, engines, onActiveEngineChan
   /** 批量上传壁纸的隐藏 file input（multiple） */
   const wpFileRef = useRef<HTMLInputElement>(null);
 
-  /** 拉取壁纸库 + 图标库清单（目录绑定保存后重拉） */
+  /** 拉取壁纸库 + 图标库清单 */
   const loadImagesData = useCallback(async () => {
     setImagesBusy(true);
     setImagesLoadError("");
@@ -2255,9 +2248,7 @@ export function Settings({ settings, activeEngineId, engines, onActiveEngineChan
       if (wp) {
         setWpEntries(wp.entries || []);
         setWpBoundDir(wp.dir || "");
-        setWpDefaultDir(wp.defaultDir || "");
         setWpError(wp.error || "");
-        if (!wp.error) setWpDirDraft(wp.dir || "");
       } else {
         setImagesLoadError("壁纸库加载失败");
       }
@@ -2274,36 +2265,12 @@ export function Settings({ settings, activeEngineId, engines, onActiveEngineChan
     }
   }, []);
 
-  // 进入「图像管理」分区时加载；图标目录草稿同步当前 settings 值
+  // 进入「图像管理」分区时加载
   useEffect(() => {
     if (activeSection !== "images") return;
-    setIconDirDraft(String(data.modal?.iconDir ?? ""));
     void loadImagesData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeSection, loadImagesData]);
-
-  /** 保存壁纸目录绑定：写 nav-page-settings.wallpaperDir（独立通道，不借道 settings.json） */
-  const saveWallpaperDir = async () => {
-    setWpBusy(true);
-    try {
-      const cur = await fetchNavPageSettings();
-      await saveNavPageSettingsApi({ ...cur, wallpaperDir: wpDirDraft.trim() });
-      await loadImagesData();
-    } catch (e: any) {
-      setWpError(e?.message || "保存壁纸目录失败");
-    } finally {
-      setWpBusy(false);
-    }
-  };
-
-  /** 保存图标目录绑定：写 settings.json → modal.iconDir（走统一 handleSave 流程） */
-  const saveIconDir = async () => {
-    update("modal", "iconDir", iconDirDraft.trim());
-    // update 的 setData 是异步批处理，handleSave 读的是 data 快照——直接传最新值保存
-    const next = { ...data, modal: { ...data.modal, iconDir: iconDirDraft.trim() } };
-    if (onSaveSettings) await onSaveSettings(next as any);
-    await loadImagesData();
-  };
 
   /** 批量上传壁纸（逐张顺序传，服务端重名自动加序号） */
   const uploadWallpapers = async (files: FileList | null) => {
@@ -4524,41 +4491,17 @@ docker-compose version</code>
           </div>
         )}
 
-        {/* v1.53.18 图像管理：壁纸库 + 图标库 双列表与目录绑定 */}
+        {/* v1.53.18 图像管理：壁纸库 + 图标库 双列表（v1.53.19 起目录固定，不再绑定） */}
         {activeSection === "images" && (
           <div className="max-w-4xl space-y-5">
             <div>
               <h2 className="text-lg font-semibold text-slate-800 mb-1">图像管理</h2>
-              <p className="text-sm text-slate-500">管理导航页壁纸库（轮播播放列表）与图标库；两个目录均可绑定服务端数据目录（绝对路径，留空 = 默认在数据目录下）</p>
+              <p className="text-sm text-slate-500">管理导航页壁纸库（轮播播放列表）与图标库；目录固定在服务端数据目录下（壁纸 &lt;data&gt;/壁纸、图标 &lt;data&gt;/图标），无需配置</p>
             </div>
 
             {/* ===== 壁纸库 ===== */}
             <Card title="壁纸库（导航页轮播播放列表）" icon={<ImageIcon size={16} />}>
-              <FormField
-                label="壁纸目录（绑定服务端数据目录）"
-                hint="运行本服务机器上的绝对路径（Linux 以 / 开头，Windows 以盘符开头）；留空 = 默认 <data>/壁纸。绑定即播放列表：目录内全部合格图片按修改时间倒序轮播。"
-              >
-                <div className="flex items-center gap-2">
-                  <input
-                    className="flex-1 px-3 py-2 text-sm font-mono border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400"
-                    placeholder={wpDefaultDir ? `留空 = 默认 ${wpDefaultDir}` : "留空 = 默认 <data>/壁纸"}
-                    value={wpDirDraft}
-                    onChange={(e) => setWpDirDraft(e.target.value)}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => void saveWallpaperDir()}
-                    disabled={wpBusy}
-                    className="px-3 py-2 text-xs text-white bg-blue-500 rounded-lg hover:bg-blue-600 disabled:opacity-40 flex-shrink-0"
-                  >
-                    保存目录
-                  </button>
-                </div>
-              </FormField>
-              {wpError && <p className="text-xs text-red-500 mt-1">{wpError}</p>}
-              {wpBoundDir && !wpError && <p className="text-[11px] text-slate-400">当前目录：{wpBoundDir}</p>}
-
-              <div className="flex items-center gap-2 mt-3">
+              <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => wpFileRef.current?.click()}
@@ -4585,6 +4528,8 @@ docker-compose version</code>
                   onChange={(e) => { void uploadWallpapers(e.target.files); if (wpFileRef.current) wpFileRef.current.value = ""; }}
                 />
               </div>
+              {wpError && <p className="text-xs text-red-500 mt-1">{wpError}</p>}
+              {wpBoundDir && !wpError && <p className="text-[11px] text-slate-400 mt-1">当前目录：{wpBoundDir}</p>}
 
               {wpEntries.length === 0 ? (
                 <p className="text-sm text-slate-400 mt-3">壁纸目录为空——上传图片后可在导航页「页面设置」开启「壁纸轮播」。</p>
@@ -4615,29 +4560,8 @@ docker-compose version</code>
 
             {/* ===== 图标库 ===== */}
             <Card title="图标库（导航卡片 / 堆栈图标自动匹配）" icon={<ImageIcon size={16} />}>
-              <FormField
-                label="图标库目录（绑定服务端数据目录）"
-                hint="运行本服务机器上的绝对路径；留空 = 默认 <data>/图标（EROFS 默认安全）。绑定后按名称（不含扩展名）自动匹配图标：同名多格式优先 png > jpg/jpeg > ico > 其他。"
-              >
-                <div className="flex items-center gap-2">
-                  <input
-                    className="flex-1 px-3 py-2 text-sm font-mono border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400"
-                    placeholder="留空 = 默认 <data>/图标"
-                    value={iconDirDraft}
-                    onChange={(e) => setIconDirDraft(e.target.value)}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => void saveIconDir()}
-                    disabled={imagesBusy}
-                    className="px-3 py-2 text-xs text-white bg-blue-500 rounded-lg hover:bg-blue-600 disabled:opacity-40 flex-shrink-0"
-                  >
-                    保存目录
-                  </button>
-                </div>
-              </FormField>
-              {iconError && <p className="text-xs text-red-500 mt-1">{iconError}</p>}
-              {iconWarn && <p className="text-xs text-amber-500 mt-1">{iconWarn}</p>}
+              {iconError && <p className="text-xs text-red-500">{iconError}</p>}
+              {iconWarn && <p className="text-xs text-amber-500">{iconWarn}</p>}
               {iconBoundDir && !iconError && <p className="text-[11px] text-slate-400">当前目录：{iconBoundDir}</p>}
               {iconEntries.length === 0 ? (
                 <p className="text-sm text-slate-400 mt-3">图标库为空——可在导航卡片 / 堆栈 LABELS 的图标弹窗上传或从链接下载。</p>

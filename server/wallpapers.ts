@@ -2,10 +2,9 @@
  * 导航页壁纸库（v1.53.18）—— 壁纸文件夹本地轮播 + 设置中心「图像管理」。
  *
  * 目录语义与图标库一致（复用 custom-icons 的 resolveCustomIconDir 校验）：
- * - 默认 <data>/壁纸（paths.ts 启动即建、沙箱白名单内天然可写，EROFS 默认安全）；
- * - 支持绑定运行本服务机器上的**绝对路径**（nav-page-settings.json → wallpaperDir，空 = 默认）。
+ * - 固定 <data>/壁纸（paths.ts 启动即建、沙箱白名单内天然可写，EROFS 默认安全；v1.53.19 起不再支持绑定）。
  *
- * 轮播设计：**绑定目录即播放列表**（不落盘显式清单）——目录内全部合格图片按
+ * 轮播设计：**目录即播放列表**（不落盘显式清单）——目录内全部合格图片按
  * 修改时间倒序为顺序播放序；「随机」由前端运行时抽取。删图/传图即时生效。
  *
  * 安全边界：绝对路径 + 拒绝 .. + realpath 落在绑定目录内 + 单段文件名 +
@@ -48,12 +47,11 @@ export function wallpaperContentType(ext: string): string {
 }
 
 /**
- * 解析壁纸绑定目录：入参为空回落默认目录（两者都过同一套校验）。
+ * 解析壁纸目录：v1.53.19 起固定传入 WALLPAPER_DIR_DEFAULT（不再支持绑定）。
  * 复用 resolveCustomIconDir：绝对路径 + 拒绝 .. + realpath + 目录 + 可读探测。
  */
-export function resolveWallpaperDir(raw: unknown, defaultDir: string): { dir: string; error: string } {
-  const p = String(raw ?? "").trim();
-  return resolveCustomIconDir(p || defaultDir);
+export function resolveWallpaperDir(dir: string): { dir: string; error: string } {
+  return resolveCustomIconDir(dir);
 }
 
 /** 枚举目录内的壁纸（普通文件 + 白名单 + 20MB 内 + 可读），按修改时间倒序 */
@@ -124,7 +122,7 @@ export function wallpaperExtFromContentType(contentType: string): string {
 export function writeWallpaperFile(dir: string, file: string, buf: Buffer): { url: string; file: string } {
   const w = probeIconDirWritable(dir);
   if (!w.writable) {
-    throw new Error(`${w.error}；请将该目录改为读写挂载，或在设置中心换一个可写的壁纸目录`);
+    throw new Error(`${w.error}；请将该目录改为读写挂载（<data>/壁纸）`);
   }
   const real = fs.realpathSync(dir);
   if (!path.resolve(real, file).startsWith(real + path.sep)) throw new Error("壁纸目录异常");
@@ -132,7 +130,7 @@ export function writeWallpaperFile(dir: string, file: string, buf: Buffer): { ur
     fs.writeFileSync(path.join(real, file), buf);
   } catch (e: any) {
     const code = String(e?.code || "");
-    if (code === "EROFS") throw new Error(`写入失败：目录是只读挂载（EROFS），请换一个可写的壁纸目录`);
+    if (code === "EROFS") throw new Error(`写入失败：目录是只读挂载（EROFS），请检查 <data>/壁纸 的挂载权限`);
     throw e;
   }
   return { url: `/api/nav-wallpapers/${encodeURIComponent(file)}`, file };

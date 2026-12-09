@@ -1328,16 +1328,13 @@ app.get("/api/stack-icons/:name/:file", (req, res) => {
   res.send(readFileSync(p));
 });
 
-// ============ 自定义图标库目录（v1.50.32 引入；v1.53.1 固定 <data>/图标；v1.53.18 恢复可绑定） ============
+// ============ 自定义图标库目录（v1.50.32 引入；v1.53.1 固定 <data>/图标；v1.53.18 短暂恢复绑定；v1.53.19 起再次固定） ============
 
 /**
- * 当前图标库目录（v1.53.18）：settings.json → modal.iconDir 绑定优先（绝对路径），
- * 空/非法回落 ICON_LIB_DIR（<data>/图标，启动即建、白名单内天然可写）——默认行为与 v1.53.1 一致。
+ * 当前图标库目录：v1.53.19 起固定为 ICON_LIB_DIR（<data>/图标，启动即建、白名单内天然可写）。
  * 仍走 resolveCustomIconDir 校验（realpath + 可读探测），失败时 error 非空由各路由降级处理。
  */
 function boundCustomIconDir() {
-  const raw = String(getSettings()?.modal?.iconDir ?? "").trim();
-  if (raw) return resolveCustomIconDir(raw);
   return resolveCustomIconDir(ICON_LIB_DIR);
 }
 
@@ -2311,12 +2308,14 @@ app.get("/api/nav-assets/:file", (req, res) => {
   res.send(readFileSync(p));
 });
 
-// ============ 导航页壁纸库（v1.53.18，绑定目录即播放列表） ============
+// ============ 导航页壁纸库（v1.53.18；v1.53.19 起目录固定为 <data>/壁纸，不再绑定） ============
 
-/** 当前壁纸目录：nav-page-settings.wallpaperDir 绑定优先，空回落 <data>/壁纸 默认 */
+/**
+ * 当前壁纸目录：v1.53.19 起固定为 WALLPAPER_DIR_DEFAULT（<data>/壁纸，启动即建、白名单内天然可写）。
+ * 仍走 resolveWallpaperDir 校验（realpath + 可读探测），失败时 error 非空由各路由降级处理。
+ */
 function boundWallpaperDir() {
-  const raw = getNavPageSettings().wallpaperDir;
-  return resolveWallpaperDir(raw, WALLPAPER_DIR_DEFAULT);
+  return resolveWallpaperDir(WALLPAPER_DIR_DEFAULT);
 }
 
 /** 列出壁纸库：目录/绑定错误 + 条目清单（按修改时间倒序 = 顺序轮播序） */
