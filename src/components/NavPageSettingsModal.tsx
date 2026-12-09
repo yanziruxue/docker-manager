@@ -1,12 +1,13 @@
 /**
  * 导航页「页面设置」弹窗（v1.51.8）：作用于整页外观与环境，与分组卡片设置（v1.51.7）解耦。
- * 五个分区：背景图片（URL + 本地上传 + 预览 + 模糊）/ 壁纸轮播（v1.53.18）/
+ * 分区：背景图片 / 壁纸轮播（v1.53.18）/ 搜索栏（v1.54.0）/ 时钟 / 天气预报 / 倒计时 / 网格布局 /
  * 环境天气效果 / 内外网默认模式 / 白昼模式。
  * 保存经 onSave 整体落盘（服务端 normalizeNavPageSettings 兜底校验）。
+ * 铁律：弹窗无下拉框、全部平铺（check-nav 锁定）。
  */
 import { useRef, useState } from "react";
-import { X } from "lucide-react";
-import type { NavPageSettings, NavWeather, NavTheme, NavNetworkMode, NavBgMode } from "../types";
+import { Plus, Trash2, X } from "lucide-react";
+import type { NavCountdown, NavPageSettings, NavSearchEngine, NavWeather, NavTheme, NavNetworkMode, NavBgMode } from "../types";
 import { uploadNavAssetApi } from "../api";
 import { useEscapeClose } from "../hooks/useEscapeClose";
 
@@ -97,6 +98,12 @@ export function NavPageSettingsModal({
     bgMode: initial.bgMode || "single",
     bgRotateSec: initial.bgRotateSec ?? 300,
     bgRotateRandom: initial.bgRotateRandom ?? false,
+    searchBarEnabled: initial.searchBarEnabled ?? false,
+    searchEngines: initial.searchEngines || [],
+    clockEnabled: initial.clockEnabled ?? false,
+    weatherCfg: initial.weatherCfg,
+    countdowns: initial.countdowns || [],
+    gridEnabled: initial.gridEnabled ?? false,
     weather: initial.weather || "none",
     theme: initial.theme || "auto",
     navNetworkMode: initial.navNetworkMode || "auto",
@@ -243,6 +250,203 @@ export function NavPageSettingsModal({
             ) : (
               <p className="text-[11px] text-slate-400">单图模式：使用上方背景图片；切换「壁纸轮播」后按目录内图片自动轮播。</p>
             )}
+          </section>
+
+          {/* ===== v1.54.0 顶部搜索栏（#1，照搬 Infinity/FlatNas）：引擎平铺 + 自定义增删 ===== */}
+          <section className="rounded-xl border border-slate-100 bg-slate-50/60 p-3 space-y-2">
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-medium text-slate-600">顶部搜索栏</p>
+              <label className="flex items-center gap-1.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={draft.searchBarEnabled ?? false}
+                  onChange={(e) => patch({ searchBarEnabled: e.target.checked })}
+                  className="accent-rose-500"
+                />
+                <span className="text-[12px] text-slate-500">启用</span>
+              </label>
+            </div>
+            {(draft.searchBarEnabled ?? false) && (
+              <div className="space-y-1.5">
+                {(draft.searchEngines || []).map((e, i) => (
+                  <div key={e.id || i} className="flex items-center gap-1.5">
+                    <input
+                      className="w-20 px-2 py-1 text-[12px] border border-slate-200 rounded-lg bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-rose-500/30"
+                      value={e.name}
+                      onChange={(ev) => {
+                        const next = [...(draft.searchEngines || [])];
+                        next[i] = { ...e, name: ev.target.value };
+                        patch({ searchEngines: next });
+                      }}
+                      placeholder="名称"
+                    />
+                    <input
+                      className="flex-1 min-w-0 px-2 py-1 text-[12px] font-mono border border-slate-200 rounded-lg bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-rose-500/30"
+                      value={e.url}
+                      onChange={(ev) => {
+                        const next = [...(draft.searchEngines || [])];
+                        next[i] = { ...e, url: ev.target.value };
+                        patch({ searchEngines: next });
+                      }}
+                      placeholder="https://www.baidu.com/s?wd=%s（含 %s）"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => patch({ searchEngines: (draft.searchEngines || []).filter((_, j) => j !== i) })}
+                      className="p-1.5 text-slate-400 hover:text-red-500 flex-shrink-0"
+                      title="删除该引擎"
+                    >
+                      <Trash2 size={13} />
+                    </button>
+                  </div>
+                ))}
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={(draft.searchEngines || []).length >= 12}
+                    onClick={() => patch({ searchEngines: [...(draft.searchEngines || []), { id: `se${Date.now().toString(36)}`, name: "", url: "" }] })}
+                    className="inline-flex items-center gap-1 px-2 py-1 text-[11px] text-rose-600 border border-rose-200 rounded-md hover:bg-rose-50 disabled:opacity-40"
+                  >
+                    <Plus size={11} /> 添加引擎
+                  </button>
+                  <span className="text-[11px] text-slate-400">留空列表时使用内置引擎（百度 / 必应 / Google）；URL 必须含 %s</span>
+                </div>
+              </div>
+            )}
+          </section>
+
+          {/* ===== v1.54.0 时钟/日期部件（#6） ===== */}
+          <section className="rounded-xl border border-slate-100 bg-slate-50/60 p-3">
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-medium text-slate-600">时钟 / 日期部件</p>
+              <label className="flex items-center gap-1.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={draft.clockEnabled ?? false}
+                  onChange={(e) => patch({ clockEnabled: e.target.checked })}
+                  className="accent-rose-500"
+                />
+                <span className="text-[12px] text-slate-500">启用</span>
+              </label>
+            </div>
+          </section>
+
+          {/* ===== v1.54.0 天气预报部件（#7，照搬 FlatNas）：和风/心知，key 服务端代理转发 ===== */}
+          <section className="rounded-xl border border-slate-100 bg-slate-50/60 p-3 space-y-2">
+            <p className="text-xs font-medium text-slate-600">天气预报部件</p>
+            <Segmented
+              value={draft.weatherCfg?.provider || "qweather"}
+              options={[
+                { value: "qweather" as const, label: "和风天气" },
+                { value: "xinzhi" as const, label: "心知天气" },
+              ]}
+              onChange={(v) => patch({ weatherCfg: { provider: v, key: draft.weatherCfg?.key || "", location: draft.weatherCfg?.location || "" } })}
+            />
+            <input
+              className={inputCls}
+              placeholder="API Key（和风 Web API key / 心知私钥）"
+              value={draft.weatherCfg?.key || ""}
+              onChange={(e) => patch({ weatherCfg: { provider: draft.weatherCfg?.provider || "qweather", key: e.target.value, location: draft.weatherCfg?.location || "" } })}
+            />
+            <input
+              className={inputCls}
+              placeholder="位置：和风 = LocationID 或 经度,纬度；心知 = 城市名 / 经度,纬度"
+              value={draft.weatherCfg?.location || ""}
+              onChange={(e) => patch({ weatherCfg: { provider: draft.weatherCfg?.provider || "qweather", key: draft.weatherCfg?.key || "", location: e.target.value } })}
+            />
+            {draft.weatherCfg && (
+              <button
+                type="button"
+                onClick={() => patch({ weatherCfg: undefined })}
+                className="px-2.5 py-1 text-[11px] text-slate-500 border border-slate-200 rounded-lg hover:bg-slate-50"
+              >
+                清除天气配置（隐藏部件）
+              </button>
+            )}
+            <p className="text-[11px] text-slate-400 leading-relaxed">
+              Key 与位置都填写后导航页才显示天气卡片；请求由服务端代理转发（30 分钟缓存），Key 不会出现在浏览器端日志之外。
+            </p>
+          </section>
+
+          {/* ===== v1.54.0 倒计时/正计时部件（#11） ===== */}
+          <section className="rounded-xl border border-slate-100 bg-slate-50/60 p-3 space-y-2">
+            <p className="text-xs font-medium text-slate-600">倒计时 / 正计时</p>
+            {(draft.countdowns || []).map((c, i) => (
+              <div key={c.id || i} className="flex items-center gap-1.5">
+                <input
+                  className="w-24 px-2 py-1 text-[12px] border border-slate-200 rounded-lg bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-rose-500/30"
+                  value={c.title}
+                  onChange={(ev) => {
+                    const next = [...(draft.countdowns || [])];
+                    next[i] = { ...c, title: ev.target.value };
+                    patch({ countdowns: next });
+                  }}
+                  placeholder="标题"
+                />
+                <input
+                  type="date"
+                  className="flex-1 min-w-0 px-2 py-1 text-[12px] border border-slate-200 rounded-lg bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-rose-500/30"
+                  value={c.date}
+                  onChange={(ev) => {
+                    const next = [...(draft.countdowns || [])];
+                    next[i] = { ...c, date: ev.target.value };
+                    patch({ countdowns: next });
+                  }}
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = [...(draft.countdowns || [])];
+                    next[i] = { ...c, mode: c.mode === "countup" ? "countdown" : "countup" };
+                    patch({ countdowns: next });
+                  }}
+                  className={`px-2 py-1 text-[11px] rounded-md border flex-shrink-0 ${
+                    c.mode === "countup" ? "bg-rose-50 text-rose-600 border-rose-300" : "bg-white text-slate-500 border-slate-200 hover:bg-slate-50"
+                  }`}
+                  title="点击切换 倒计时/正计时"
+                >
+                  {c.mode === "countup" ? "正计时" : "倒计时"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => patch({ countdowns: (draft.countdowns || []).filter((_, j) => j !== i) })}
+                  className="p-1.5 text-slate-400 hover:text-red-500 flex-shrink-0"
+                  title="删除该项"
+                >
+                  <Trash2 size={13} />
+                </button>
+              </div>
+            ))}
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={(draft.countdowns || []).length >= 12}
+                onClick={() => patch({ countdowns: [...(draft.countdowns || []), { id: `cd${Date.now().toString(36)}`, title: "", date: new Date().toISOString().slice(0, 10), mode: "countdown" } as NavCountdown] })}
+                className="inline-flex items-center gap-1 px-2 py-1 text-[11px] text-rose-600 border border-rose-200 rounded-md hover:bg-rose-50 disabled:opacity-40"
+              >
+                <Plus size={11} /> 添加项
+              </button>
+              <span className="text-[11px] text-slate-400">最多 12 项；倒计时显示 D-N，正计时显示第 N 天</span>
+            </div>
+          </section>
+
+          {/* ===== v1.54.0 网格自由布局开关（#15） ===== */}
+          <section className="rounded-xl border border-slate-100 bg-slate-50/60 p-3">
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-medium text-slate-600">网格自由布局</p>
+              <label className="flex items-center gap-1.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={draft.gridEnabled ?? false}
+                  onChange={(e) => patch({ gridEnabled: e.target.checked })}
+                  className="accent-rose-500"
+                />
+                <span className="text-[12px] text-slate-500">启用</span>
+              </label>
+            </div>
+            <p className="text-[11px] text-slate-400 leading-relaxed mt-1">
+              卡片按网格坐标排布（旧配置自动迁移，无需手动整理）；编辑模式下按住卡片拖拽换位（自动吸附网格），右键卡片可调尺寸档位。
+            </p>
           </section>
 
           {/* 环境天气效果 */}

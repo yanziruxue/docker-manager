@@ -1,6 +1,6 @@
 {
   "name": "docker-stack-manager",
-  "version": "1.53.19",
+  "version": "1.54.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -31,7 +31,7 @@
     "test:imageassoc": "node scripts/check-image-association.mjs",
     "test:stickyheader": "node scripts/check-sticky-header.mjs",
     "test:stacktrash": "node scripts/check-stack-trash.mjs",
-    "test:gates": "npm run lint:hooks && npm run lint:notify && npm run test:secrets && npm run test:logs && npm run test:auth && npm run test:restart && npm run test:thermal && npm run test:install && npm run test:service && npm run test:backup && npm run test:logpack && npm run test:netiface && npm run test:diskselect && npm run test:imagerepo && npm run test:notifclear && npm run test:cpuload && npm run test:logdemux && npm run test:stackcreate && npm run test:customicons && npm run test:imageprune && npm run test:imagegroup && npm run test:imageassoc && npm run test:stickyheader && npm run test:stacktrash && npm run test:wallpapers && npm run test:webuizone && npm run test:nav && npm run test:sessionidle",
+    "test:gates": "npm run lint:hooks && npm run lint:notify && npm run test:secrets && npm run test:logs && npm run test:auth && npm run test:restart && npm run test:thermal && npm run test:install && npm run test:service && npm run test:backup && npm run test:logpack && npm run test:netiface && npm run test:diskselect && npm run test:imagerepo && npm run test:notifclear && npm run test:cpuload && npm run test:logdemux && npm run test:stackcreate && npm run test:customicons && npm run test:imageprune && npm run test:imagegroup && npm run test:imageassoc && npm run test:stickyheader && npm run test:stacktrash && npm run test:wallpapers && npm run test:navwidgets && npm run test:webuizone && npm run test:nav && npm run test:sessionidle",
     "test:wallpapers": "node scripts/check-wallpapers.mjs",
     "build:frontend": "node scripts/check-hooks.mjs && vite build",
     "build:server": "tsc -p server/tsconfig.json",
@@ -42,6 +42,7 @@
     "publish": "bash scripts/publish.sh",
     "start": "node server/dist/index.js",
     "preview": "vite preview",
+    "test:navwidgets": "node scripts/check-nav-widgets.mjs",
     "test:webuizone": "node scripts/check-webui-zone.mjs",
     "test:nav": "node scripts/check-nav.mjs",
     "test:sessionidle": "node scripts/check-session-idle.mjs"

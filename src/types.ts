@@ -924,6 +924,16 @@ export interface NavAppItem {
   isPublic?: boolean;
   /** 图标缩放%（自托管图标区，默认 100，范围 50–200；v1.51.7） */
   iconZoom?: number;
+  /** 网格坐标（v1.54.0 网格自由布局）：缺省 = 渲染时按组内序号自动分配（兼容迁移旧流式数据） */
+  grid?: NavAppGrid;
+  /** 卡片形态 = iframe 网页嵌入（v1.54.0，照搬 FlatNas iframe 组件）：true 时卡片内容渲染 <iframe sandbox> */
+  embed?: boolean;
+  /** 卡片自定义背景图 URL（v1.54.0，照搬 FlatNas 卡片背景；http(s)/data:/api/） */
+  bgImage?: string;
+  /** 卡片背景模糊 px（v1.54.0，默认 0） */
+  bgBlur?: number;
+  /** 卡片背景遮罩浓度 %（v1.54.0，0~90，默认 0；黑色半透明覆盖层，提升文字可读性） */
+  bgMask?: number;
 }
 
 /**
@@ -990,6 +1000,41 @@ export type NavWeather = "none" | "rain" | "snow" | "sakura" | "leaves";
 /** 背景模式（v1.53.18）：single=单图（bgImage，默认）；rotate=壁纸轮播（绑定目录即播放列表） */
 export type NavBgMode = "single" | "rotate";
 
+/** 顶部搜索栏搜索引擎（v1.54.0）：url 模板含 %s 占位符（如 https://www.baidu.com/s?wd=%s） */
+export interface NavSearchEngine {
+  id: string;
+  name: string;
+  /** 搜索 URL 模板，必须含 %s */
+  url: string;
+}
+
+/** 天气预报数据源配置（v1.54.0，照搬 FlatNas 天气小组件；key 服务端代理转发，前端不直连） */
+export interface NavWeatherCfg {
+  /** qweather=和风天气；xinzhi=心知天气 */
+  provider: "qweather" | "xinzhi";
+  /** API Key（和风 Web API key / 心知私钥） */
+  key: string;
+  /** 位置：和风 = LocationID 或 经度,纬度（逗号分隔）；心知 = 城市拼音/汉字 或 经度,纬度 */
+  location: string;
+}
+
+/** 倒计时 / 正计时部件（v1.54.0）：mode=countdown 距 date 剩余天数；countup = date 起已过天数 */
+export interface NavCountdown {
+  id: string;
+  title: string;
+  /** 目标日期 YYYY-MM-DD */
+  date: string;
+  mode: "countdown" | "countup";
+}
+
+/** 卡片网格坐标（v1.54.0 网格自由布局）：单位 = 网格格；x/y 左上角，w/h 跨格数（≥1） */
+export interface NavAppGrid {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
 export interface NavPageSettings {
   /** 背景图片：URL（http(s)/data:/api/）或留空=无（回落默认渐变）；bgMode=single 时生效 */
   bgImage?: string;
@@ -1001,6 +1046,18 @@ export interface NavPageSettings {
   bgRotateSec?: number;
   /** 随机轮播（v1.53.18，默认 false 顺序播放）；仅 bgMode=rotate 时生效 */
   bgRotateRandom?: boolean;
+  /** 顶部搜索栏开关（v1.54.0，默认关） */
+  searchBarEnabled?: boolean;
+  /** 搜索引擎列表（v1.54.0；空回落内置默认引擎组） */
+  searchEngines?: NavSearchEngine[];
+  /** 时钟/日期部件开关（v1.54.0，默认关） */
+  clockEnabled?: boolean;
+  /** 天气预报配置（v1.54.0；key/location 齐备时导航页渲染天气部件） */
+  weatherCfg?: NavWeatherCfg;
+  /** 倒计时/正计时列表（v1.54.0，照搬 FlatNas 倒计时部件） */
+  countdowns?: NavCountdown[];
+  /** 网格自由布局开关（v1.54.0，默认关 = 现有流式布局；开启后卡片按 grid 坐标排布、编辑态可拖拽吸附） */
+  gridEnabled?: boolean;
   /** 环境天气效果 */
   weather?: NavWeather;
   /** 白昼模式 */

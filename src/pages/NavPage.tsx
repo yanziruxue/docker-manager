@@ -13,14 +13,15 @@
  *          卡片右键上下文菜单：①用另一种网络模式打开（内网⇄外网）②编辑 ③删除。
  */
 import React, { useState, useEffect, useCallback, useRef } from "react";
-import { Compass, Globe, House, Pencil, Plus, Settings, SlidersHorizontal, Trash2 } from "lucide-react";
+import { Compass, Copy, FolderInput, Globe, House, Pencil, Plus, Settings, SlidersHorizontal, Trash2 } from "lucide-react";
 import { NavBoard, useNavIconMap } from "../components/NavBoard";
 import { NavAppModal } from "../components/NavAppModal";
 import { NavGroupSettingsModal } from "../components/NavGroupSettingsModal";
 import { NavPageSettingsModal } from "../components/NavPageSettingsModal";
+import { NavClock, NavCountdowns, NavSearchBar, NavWeatherWidget } from "../components/NavWidgets";
 import { WeatherEffect } from "../components/WeatherEffect";
 import { listNavWallpapersApi } from "../api";
-import type { Container, NavAppItem, NavGroup, NavZone, NavPageSettings, NavNetworkMode, NavTheme } from "../types";
+import type { Container, NavAppGrid, NavAppItem, NavGroup, NavZone, NavPageSettings, NavNetworkMode, NavTheme } from "../types";
 import type { WebuiZone } from "../webui-url";
 
 interface NavPageProps {
@@ -87,9 +88,9 @@ export function NavPage({ navZones, onSaveNavZones, containers, navPageSettings,
   const openAppContextMenu = useCallback(
     (app: NavAppItem, altUrl: string, altZone: WebuiZone, e: React.MouseEvent) => {
       e.preventDefault();
-      // 视口右/下边缘内缩，避免菜单溢出
+      // 视口右/下边缘内缩，避免菜单溢出（v1.54.0 菜单加高：复制/移动到分组/网格尺寸）
       const x = Math.min(e.clientX, window.innerWidth - 190);
-      const y = Math.min(e.clientY, window.innerHeight - 140);
+      const y = Math.min(e.clientY, window.innerHeight - 430);
       setCtxMenu({ app, altUrl, altZone, x, y });
     },
     [],
@@ -123,9 +124,29 @@ export function NavPage({ navZones, onSaveNavZones, containers, navPageSettings,
 
   // 渲染分区：全部视图合并所有分区；否则取当前分区的分组。
   // v1.52.4：firstInZone 标记各分区下第一个分组，用于「首组距分区」间距（其余分组靠前一组的下间距）。
-  const sections: { zone: NavZone; group: NavGroup; firstInZone: boolean }[] = isAll
+  const sectionsAll: { zone: NavZone; group: NavGroup; firstInZone: boolean }[] = isAll
     ? renderZones.flatMap((z) => (z.groups || []).map((g, i) => ({ zone: z, group: g, firstInZone: i === 0 })))
     : (activeZone ? activeZone.groups.map((g, i) => ({ zone: activeZone, group: g, firstInZone: i === 0 })) : []);
+
+  // ===== v1.54.0 顶部搜索栏 + 卡片实时过滤（#1/#2） =====
+  // 编辑态禁用过滤（与拖拽编辑冲突，搜索仍可跳转网页）；大小写不敏感匹配 name/description/remark/url
+  const [navQuery, setNavQuery] = useState("");
+  const queryLower = !editMode ? navQuery.trim().toLowerCase() : "";
+  const sections = queryLower
+    ? sectionsAll
+        .map((s) => ({
+          ...s,
+          group: {
+            ...s.group,
+            apps: (s.group.apps || []).filter((a) =>
+              [a.name, a.description, a.remark, a.url, a.lanUrl]
+                .map((v) => String(v || "").toLowerCase())
+                .some((v) => v.includes(queryLower)),
+            ),
+          },
+        }))
+        .filter((s) => (s.group.apps || []).length > 0)
+    : sectionsAll;
 
   // v1.51.11：项目 CRUD 直接对 zones 做不可变更新并落盘，不再经 NavEditor 中转
   const openAddApp = (groupId: string) => setAppModal({ open: true, initial: null, groupId });
@@ -205,6 +226,42 @@ export function NavPage({ navZones, onSaveNavZones, containers, navPageSettings,
   const resolveGroupOf = (appId: string): string | undefined => {
     for (const z of zones) for (const g of z.groups || []) if ((g.apps || []).some((a) => a.id === appId)) return g.id;
     return undefined;
+  };
+
+  // ===== v1.54.0 网格自由布局（#15）：拖拽落位 / 尺寸档位，更新 app.grid 并落盘 =====
+  const updateAppGrid = (appId: string, groupId: string, patch: Partial<NavAppGrid>) => {
+    const next = zones.map((z) => ({
+      ...z,
+      groups: z.groups.map((g) => {
+        if (g.id !== groupId) return g;
+        return {
+          ...g,
+          apps: (g.apps || []).map((a) => {
+            if (a.id !== appId) return a;
+            const cur = a.grid || { x: 0, y: 0, w: a.embed ? 2 : 1, h: a.embed ? 2 : 1 };
+            return { ...a, grid: { ...cur, ...patch } };
+          }),
+        };
+      }),
+    }));
+    onSaveNavZones(next);
+  };
+  const handleGridMove = useCallback(
+    (appId: string, groupId: string, grid: NavAppGrid) => updateAppGrid(appId, groupId, grid),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [zones, onSaveNavZones],
+  );
+  // ===== v1.54.0 卡片右键复制（#17）：同组追加副本（新 id / 名称加「副本」/ 网格坐标回落自动分配） =====
+  const duplicateApp = (app: NavAppItem) => {
+    const gid = resolveGroupOf(app.id);
+    if (!gid) return;
+    const copy: NavAppItem = {
+      ...app,
+      id: `n${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`,
+      name: `${app.name} 副本`,
+      grid: undefined,
+    };
+    onSaveNavZones(zones.map((z) => ({ ...z, groups: z.groups.map((g) => (g.id === gid ? { ...g, apps: [...(g.apps || []), copy] } : g)) })));
   };
 
   // 分区下「添加分组」：在指定分区追加一个空分组（纯分类容器，外观继承所属分区）
@@ -431,6 +488,21 @@ export function NavPage({ navZones, onSaveNavZones, containers, navPageSettings,
         </div>
       </div>
 
+      {/* ===== v1.54.0 搜索栏 + 小部件行（时钟/天气/倒计时，开关见「页面设置」） ===== */}
+      {settings.searchBarEnabled && (
+        <NavSearchBar engines={settings.searchEngines || []} onQuery={setNavQuery} editMode={editMode} />
+      )}
+      {(settings.clockEnabled || settings.weatherCfg || (settings.countdowns || []).length > 0) && (
+        <div className="flex items-center gap-3 flex-wrap mb-2">
+          {settings.clockEnabled && <NavClock />}
+          {settings.weatherCfg && <NavWeatherWidget />}
+          <NavCountdowns items={settings.countdowns || []} />
+        </div>
+      )}
+      {queryLower && sections.length === 0 && (
+        <p className="text-[13px] text-white/80 px-1 py-6">没有匹配「{navQuery.trim()}」的卡片</p>
+      )}
+
       {activeZone || isAll ? (
         <div>
           {sections.length === 0 ? (
@@ -467,6 +539,8 @@ export function NavPage({ navZones, onSaveNavZones, containers, navPageSettings,
                 onCardDragEnd={onCardDragEnd}
                 onCardDrop={onCardDrop}
                 onAppContextMenu={openAppContextMenu}
+                gridEnabled={settings.gridEnabled === true}
+                onGridMove={handleGridMove}
               />
             ))
           )}
@@ -484,47 +558,95 @@ export function NavPage({ navZones, onSaveNavZones, containers, navPageSettings,
         </div>
       )}
 
-      {/* v1.52.19：卡片右键上下文菜单——①另一种网络模式打开（当前内网⇒外网，反之亦然）②编辑 ③删除 */}
-      {ctxMenu && (
-        <>
-          <div
-            className="fixed inset-0 z-[900]"
-            onClick={() => setCtxMenu(null)}
-            onContextMenu={(e) => { e.preventDefault(); setCtxMenu(null); }}
-          />
-          <div
-            className="fixed z-[901] min-w-[170px] rounded-xl bg-white shadow-xl border border-slate-200 py-1"
-            style={{ left: ctxMenu.x, top: ctxMenu.y }}
-          >
-            <button
-              type="button"
-              disabled={!ctxMenu.altUrl}
-              onClick={() => { window.open(ctxMenu.altUrl, "_blank", "noopener"); setCtxMenu(null); }}
-              className="w-full flex items-center gap-2 px-3 py-2 text-[13px] text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed text-left"
+      {/* v1.52.19 卡片右键菜单：①另一种网络模式打开 ②编辑 ③删除
+          v1.54.0（#17/#15）：+ 复制项目 + 移动到分组（全部组平铺）+ 尺寸档位（网格模式） */}
+      {ctxMenu && (() => {
+        const fromGid = resolveGroupOf(ctxMenu.app.id);
+        const gridMode = settings.gridEnabled === true;
+        const sizePresets: [number, number][] = [[1, 1], [2, 1], [1, 2], [2, 2], [3, 2], [2, 3], [4, 2]];
+        return (
+          <>
+            <div
+              className="fixed inset-0 z-[900]"
+              onClick={() => setCtxMenu(null)}
+              onContextMenu={(e) => { e.preventDefault(); setCtxMenu(null); }}
+            />
+            <div
+              className="fixed z-[901] min-w-[170px] max-h-[70vh] overflow-y-auto rounded-xl bg-white shadow-xl border border-slate-200 py-1"
+              style={{ left: ctxMenu.x, top: ctxMenu.y }}
             >
-              {ctxMenu.altZone === "internet" ? <Globe size={13} /> : <House size={13} />}
-              {ctxMenu.altZone === "internet" ? "外网链接打开" : "内网链接打开"}
-            </button>
-            <button
-              type="button"
-              onClick={() => { openEditApp(ctxMenu.app); setCtxMenu(null); }}
-              className="w-full flex items-center gap-2 px-3 py-2 text-[13px] text-slate-700 hover:bg-slate-50 text-left"
-            >
-              <Pencil size={13} /> 编辑
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                if (window.confirm(`确定删除项目「${ctxMenu.app.name}」？`)) handleDeleteApp(ctxMenu.app.id);
-                setCtxMenu(null);
-              }}
-              className="w-full flex items-center gap-2 px-3 py-2 text-[13px] text-rose-600 hover:bg-rose-50 text-left"
-            >
-              <Trash2 size={13} /> 删除
-            </button>
-          </div>
-        </>
-      )}
+              <button
+                type="button"
+                disabled={!ctxMenu.altUrl}
+                onClick={() => { window.open(ctxMenu.altUrl, "_blank", "noopener"); setCtxMenu(null); }}
+                className="w-full flex items-center gap-2 px-3 py-2 text-[13px] text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed text-left"
+              >
+                {ctxMenu.altZone === "internet" ? <Globe size={13} /> : <House size={13} />}
+                {ctxMenu.altZone === "internet" ? "外网链接打开" : "内网链接打开"}
+              </button>
+              <button
+                type="button"
+                onClick={() => { openEditApp(ctxMenu.app); setCtxMenu(null); }}
+                className="w-full flex items-center gap-2 px-3 py-2 text-[13px] text-slate-700 hover:bg-slate-50 text-left"
+              >
+                <Pencil size={13} /> 编辑
+              </button>
+              <button
+                type="button"
+                onClick={() => { duplicateApp(ctxMenu.app); setCtxMenu(null); }}
+                className="w-full flex items-center gap-2 px-3 py-2 text-[13px] text-slate-700 hover:bg-slate-50 text-left"
+              >
+                <Copy size={13} /> 复制项目
+              </button>
+              {fromGid && (
+                <>
+                  <div className="px-3 pt-1.5 pb-0.5 text-[11px] text-slate-400">移动到分组</div>
+                  {zones.flatMap((z) =>
+                    (z.groups || []).map((g) => (
+                      <button
+                        key={g.id}
+                        type="button"
+                        disabled={g.id === fromGid}
+                        onClick={() => { moveApp(ctxMenu.app.id, fromGid, g.id); setCtxMenu(null); }}
+                        className="w-full flex items-center gap-2 px-3 py-1.5 text-[12px] text-slate-600 hover:bg-slate-50 disabled:opacity-30 disabled:cursor-not-allowed text-left pl-6"
+                      >
+                        <FolderInput size={12} /> {z.name} · {g.name}
+                      </button>
+                    )),
+                  )}
+                </>
+              )}
+              {gridMode && fromGid && (
+                <>
+                  <div className="px-3 pt-1.5 pb-0.5 text-[11px] text-slate-400">卡片尺寸（格）</div>
+                  <div className="flex flex-wrap gap-1 px-3 pb-1.5">
+                    {sizePresets.map(([w, h]) => (
+                      <button
+                        key={`${w}x${h}`}
+                        type="button"
+                        onClick={() => { updateAppGrid(ctxMenu.app.id, fromGid, { w, h }); setCtxMenu(null); }}
+                        className="px-2 py-1 text-[11px] rounded-md border border-slate-200 text-slate-600 hover:bg-fuchsia-50 hover:border-fuchsia-300"
+                      >
+                        {w}×{h}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  if (window.confirm(`确定删除项目「${ctxMenu.app.name}」？`)) handleDeleteApp(ctxMenu.app.id);
+                  setCtxMenu(null);
+                }}
+                className="w-full flex items-center gap-2 px-3 py-2 text-[13px] text-rose-600 hover:bg-rose-50 text-left"
+              >
+                <Trash2 size={13} /> 删除
+              </button>
+            </div>
+          </>
+        );
+      })()}
 
       {/* 添加 / 编辑项目弹窗（v1.51.11：不再经 NavEditor，直接落盘） */}
       {appModal.open && (

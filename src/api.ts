@@ -1374,6 +1374,19 @@ export interface WallpaperEntry {
   mtimeMs: number;
 }
 
+/** 天气预报（v1.54.0，服务端代理和风/心知，key 不下发浏览器） */
+export function getNavWeatherApi(): Promise<{
+  ok: boolean;
+  provider: "qweather" | "xinzhi" | "";
+  temp?: number;
+  text?: string;
+  humidity?: number;
+  updatedAt?: string;
+  error?: string;
+}> {
+  return request<{ ok: boolean; provider: "qweather" | "xinzhi" | ""; temp?: number; text?: string; humidity?: number; updatedAt?: string; error?: string }>("/nav-weather", { method: "GET" });
+}
+
 /** 列出壁纸库（绑定目录全部合格图片，按修改时间倒序） */
 export function listNavWallpapersApi(): Promise<{
   dir: string;

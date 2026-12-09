@@ -51,6 +51,45 @@ function normalizeNavPageSettings(v: any): Record<string, unknown> {
   // 随机轮播：仅显式 true 开启（默认顺序）
   if (o.bgRotateRandom === true) out.bgRotateRandom = true;
   // v1.53.19：壁纸目录绑定已移除（目录固定 <data>/壁纸），旧配置值归一化时自然丢弃
+
+  // ===== v1.54.0 照搬 Infinity/FlatNas：搜索栏 / 时钟 / 天气 / 倒计时 / 网格布局 =====
+  // 搜索栏：仅显式 true 开启；引擎列表逐项校验（name/url 非空、url 必须含 %s、限 12 个）
+  if (o.searchBarEnabled === true) out.searchBarEnabled = true;
+  if (Array.isArray(o.searchEngines)) {
+    const engines = o.searchEngines
+      .filter((e: any) => e && typeof e === "object")
+      .map((e: any, i: number) => ({
+        id: String(e.id || `se${i}`).slice(0, 40),
+        name: String(e.name || "").trim().slice(0, 20),
+        url: String(e.url || "").trim().slice(0, 500),
+      }))
+      .filter((e: { name: string; url: string }) => e.name && e.url.includes("%s"))
+      .slice(0, 12);
+    if (engines.length) out.searchEngines = engines;
+  }
+  // 时钟/日期部件：仅显式 true 开启
+  if (o.clockEnabled === true) out.clockEnabled = true;
+  // 天气配置：provider 白名单 + key/location 字符串限长（key 不回显给非必要通道，仅存代理转发用）
+  if (o.weatherCfg && typeof o.weatherCfg === "object" && (o.weatherCfg.provider === "qweather" || o.weatherCfg.provider === "xinzhi")) {
+    const key = String(o.weatherCfg.key || "").trim().slice(0, 200);
+    const location = String(o.weatherCfg.location || "").trim().slice(0, 100);
+    if (key && location) out.weatherCfg = { provider: o.weatherCfg.provider, key, location };
+  }
+  // 倒计时/正计时：逐项校验（title 非空、date 为 YYYY-MM-DD、mode 白名单、限 12 个）
+  if (Array.isArray(o.countdowns)) {
+    const cds = o.countdowns
+      .filter((c: any) => c && typeof c === "object" && String(c.title || "").trim() && /^\d{4}-\d{2}-\d{2}$/.test(String(c.date || "")))
+      .map((c: any, i: number) => ({
+        id: String(c.id || `cd${i}`).slice(0, 40),
+        title: String(c.title).trim().slice(0, 30),
+        date: String(c.date),
+        mode: c.mode === "countup" ? "countup" : "countdown",
+      }))
+      .slice(0, 12);
+    if (cds.length) out.countdowns = cds;
+  }
+  // 网格自由布局：仅显式 true 开启（默认关 = 现有流式布局）
+  if (o.gridEnabled === true) out.gridEnabled = true;
   return out;
 }
 

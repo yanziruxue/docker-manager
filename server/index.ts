@@ -77,6 +77,7 @@ import { createFullBackup, restoreFullBackup, restoreUploadedBackup, exportConfi
 import { getSettings, saveSettings, redactSettings, secretsAreEncrypted } from "./settings.js";
 import { getNavGroups, saveNavGroups } from "./nav-groups.js";
 import { getNavPageSettings, saveNavPageSettings } from "./nav-page-settings.js";
+import { getNavWeather } from "./weather.js";
 import {
   resolveCustomIconDir,
   uploadCustomIcon,
@@ -2243,6 +2244,15 @@ app.put("/api/nav-page-settings", (req, res) => {
     res.json({ success: true, data });
   } catch (err: any) {
     res.status(500).json({ success: false, error: err?.message || "保存导航页面设置失败" });
+  }
+});
+
+/** 天气预报代理（v1.54.0，照搬 FlatNas 天气小组件）：key 服务端转发不下发，30 分钟内存缓存 */
+app.get("/api/nav-weather", async (_req, res) => {
+  try {
+    res.json({ success: true, data: await getNavWeather() });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || "获取天气失败" });
   }
 });
 

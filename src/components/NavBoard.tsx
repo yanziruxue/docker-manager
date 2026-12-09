@@ -14,7 +14,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent } from "react";
 import { ExternalLink, Pencil } from "lucide-react";
-import type { NavAppItem, NavCardStyle, NavGroup, NavIconShape, NavNetworkMode, NavZone } from "../types";
+import type { NavAppGrid, NavAppItem, NavCardStyle, NavGroup, NavIconShape, NavNetworkMode, NavZone } from "../types";
 import { getNetworkZoneApi, listCustomIconsApi, listNavIconsApi } from "../api";
 import { resolveNavAppUrl, type WebuiZone, type WebuiZoneMode } from "../webui-url";
 
@@ -96,13 +96,14 @@ function AppCard({
   editMode,
   onEditApp,
   onContextMenu,
+  cardHeight,
 }: {
   app: NavAppItem;
   iconMap: Record<string, string>;
   url: string;
   /** vertical=图标在上；horizontal=图标在左、文字在右 */
   layout: "vertical" | "horizontal";
-  /** 卡片宽度 px */
+  /** 卡片宽度 px（网格模式下 = 跨格宽度） */
   cardSize: number;
   /** 图标尺寸 px */
   iconSize: number;
@@ -123,6 +124,8 @@ function AppCard({
   onEditApp?: (app: NavAppItem) => void;
   /** v1.52.19：右键卡片 → 上下文菜单（另一种网络模式打开 / 编辑 / 删除），由 NavBoard 注入 altUrl 与 altZone */
   onContextMenu?: (e: ReactMouseEvent) => void;
+  /** v1.54.0 网格模式：卡片高度覆盖（跨格高度；缺省 = vertical 布局的卡宽 × 1.25） */
+  cardHeight?: number;
 }) {
   const src = resolveNavIconSrc(app.icon, iconMap, app.name);
   // v1.52.17：编辑态点击卡片任意位置直达编辑弹窗（即使无链接也可编辑）；浏览态保持原跳转行为
@@ -172,6 +175,25 @@ function AppCard({
     </span>
   );
 
+  // ===== v1.54.0 iframe 网页嵌入卡片（#14，照搬 FlatNas）：竖排布局的图标区替换为 <iframe sandbox>；
+  // 编辑态不渲染 iframe（防拖拽/点击被页面吞掉 + 性能），显示图标占位。任意 http(s) URL + sandbox 属性。
+  const embedActive = !!app.embed && !!url && !editMode && layout === "vertical";
+  const embedFrame = embedActive ? (
+    <span className="flex-1 min-h-0 w-full flex">
+      <iframe
+        src={url}
+        sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
+        title={app.name}
+        className="w-full h-full rounded-lg bg-white border-0"
+        loading="lazy"
+      />
+    </span>
+  ) : null;
+
+  // ===== v1.54.0 卡片自定义背景（#19）：背景图层（模糊）+ 黑色遮罩浓度层；内容层 relative 置于其上
+  const hasCardBg = !!app.bgImage;
+  const bgMaskPct = Math.min(90, Math.max(0, app.bgMask ?? 0));
+
   if (layout === "horizontal") {
     return (
       <button
@@ -182,11 +204,22 @@ function AppCard({
         onContextMenu={onContextMenu}
         onDragStart={(e) => { if (onCardDragStart) { e.stopPropagation(); onCardDragStart(app.id, groupForDnd || ""); } }}
         onDragEnd={() => onCardDragEnd?.()}
-        className={`group relative flex items-center gap-3 px-4 py-3 rounded-2xl ${styleCls} transition-all disabled:opacity-50 disabled:cursor-not-allowed flex-shrink-0`}
+        className={`group relative flex items-center gap-3 px-4 py-3 rounded-2xl overflow-hidden ${styleCls} transition-all disabled:opacity-50 disabled:cursor-not-allowed flex-shrink-0`}
         style={{ width: cardSize + 56 }}
       >
+      {/* v1.54.0 卡片自定义背景层（模糊 + 遮罩）；后续兄弟节点均 relative 置于其上 */}
+      {hasCardBg && (
+        <>
+          <span
+            className="absolute inset-0"
+            style={{ backgroundImage: `url("${app.bgImage}")`, backgroundSize: "cover", backgroundPosition: "center", filter: (app.bgBlur ?? 0) > 0 ? `blur(${app.bgBlur}px)` : undefined }}
+            aria-hidden="true"
+          />
+          {bgMaskPct > 0 && <span className="absolute inset-0" style={{ background: `rgba(0,0,0,${bgMaskPct / 100})` }} aria-hidden="true" />}
+        </>
+      )}
         {iconBlock}
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 relative">
           <div className="text-[13px] font-medium truncate" style={{ color: titleColor }}>{app.name}</div>
           {subtitle && <div className="text-[11px] text-slate-400 truncate whitespace-pre-line">{subtitle}</div>}
         </div>
@@ -199,7 +232,8 @@ function AppCard({
 
   // v1.52.20：竖排卡片定高 = 卡宽 × 1.25；图标区占卡片约 2/3（flex-1 居中），
   // 名称 + 描述钉在底部 ⇒ 图标视觉中心位于卡片中心偏上，比例合理美观
-  const cardH = Math.round(cardSize * 1.25);
+  // v1.54.0 网格模式：cardHeight 覆盖（跨格高度）
+  const cardH = cardHeight ?? Math.round(cardSize * 1.25);
   return (
       <button
         onClick={open}
@@ -209,18 +243,30 @@ function AppCard({
         onContextMenu={onContextMenu}
         onDragStart={(e) => { if (onCardDragStart) { e.stopPropagation(); onCardDragStart(app.id, groupForDnd || ""); } }}
         onDragEnd={() => onCardDragEnd?.()}
-        className={`group relative flex flex-col items-center p-3 rounded-2xl ${styleCls} transition-all disabled:opacity-50 disabled:cursor-not-allowed flex-shrink-0`}
+        className={`group relative flex flex-col items-center p-3 rounded-2xl overflow-hidden ${styleCls} transition-all disabled:opacity-50 disabled:cursor-not-allowed flex-shrink-0`}
       style={{ width: cardSize, height: cardH }}
     >
-      {/* 图标区：占据名称之上的全部剩余空间（约卡片 2/3），图标在其中水平垂直居中 */}
-      <span className="flex-1 min-h-0 w-full flex items-center justify-center">
-        {iconBlock}
+      {/* v1.54.0 卡片自定义背景层（模糊 + 遮罩） */}
+      {hasCardBg && (
+        <>
+          <span
+            className="absolute inset-0"
+            style={{ backgroundImage: `url("${app.bgImage}")`, backgroundSize: "cover", backgroundPosition: "center", filter: (app.bgBlur ?? 0) > 0 ? `blur(${app.bgBlur}px)` : undefined }}
+            aria-hidden="true"
+          />
+          {bgMaskPct > 0 && <span className="absolute inset-0" style={{ background: `rgba(0,0,0,${bgMaskPct / 100})` }} aria-hidden="true" />}
+        </>
+      )}
+      {/* 图标区：占据名称之上的全部剩余空间（约卡片 2/3），图标在其中水平垂直居中；
+          v1.54.0 iframe 卡片（#14）：图标区替换为 <iframe sandbox> 网页嵌入 */}
+      <span className="flex-1 min-h-0 w-full flex items-center justify-center relative">
+        {embedFrame || iconBlock}
       </span>
-      <span className="text-[13px] font-medium truncate w-full text-center px-1" style={{ color: titleColor }}>{app.name}</span>
+      <span className="text-[13px] font-medium truncate w-full text-center px-1 relative" style={{ color: titleColor }}>{app.name}</span>
       {subtitle ? (
-        <span className="text-[11px] text-slate-400 truncate w-full text-center px-1">{subtitle}</span>
+        <span className="text-[11px] text-slate-400 truncate w-full text-center px-1 relative">{subtitle}</span>
       ) : (
-        <span className="h-[15px]" aria-hidden="true" />
+        <span className="h-[15px] relative" aria-hidden="true" />
       )}
       {!editMode && url && (
         <ExternalLink
@@ -247,6 +293,8 @@ export function NavBoard({
   onCardDragEnd,
   onCardDrop,
   onAppContextMenu,
+  gridEnabled,
+  onGridMove,
 }: {
   group: NavGroup;
   /** 所属分区（v1.52.3 起外观配置上移到分区级，卡片墙统一取父分区外观） */
@@ -276,6 +324,10 @@ export function NavBoard({
   /** v1.52.19：右键卡片 → 上下文菜单（另一种网络模式打开 / 编辑 / 删除）。
    *  altUrl = 按「与当前生效分区相反」解析出的地址；altZone = 该地址所属分区（菜单第一项文案用）。 */
   onAppContextMenu?: (app: NavAppItem, altUrl: string, altZone: WebuiZone, e: ReactMouseEvent) => void;
+  /** v1.54.0 网格自由布局开关（#15，页面设置 gridEnabled 下传）：true 时分组渲染为网格画布 */
+  gridEnabled?: boolean;
+  /** v1.54.0 网格拖拽落位回调（编辑态鼠标拖拽松手时触发；NavPage 落盘 app.grid） */
+  onGridMove?: (appId: string, groupId: string, grid: NavAppGrid) => void;
 }) {
   const [zone, setZone] = useState<WebuiZone>("intranet");
   useEffect(() => {
@@ -314,6 +366,61 @@ export function NavBoard({
   const titleGap = zoneCfg?.groupCardGapTop ?? 20;
   const bottomGap = zoneCfg?.groupCardGapBottom ?? 32;
 
+  // ===== v1.54.0 网格自由布局（#15，照搬 Infinity/FlatNas） =====
+  // 格子尺寸：宽 = 卡宽 + 间距，高 = 竖排卡高 + 间距；列数固定 6（自动迁移按序填充）
+  const cellW = cardSize + gridGap;
+  const cellH = Math.round(cardSize * 1.25) + gridGap;
+  const GRID_COLS = 6;
+  // 坐标解析：显式 grid 优先；缺省按组内序号自动分配（兼容迁移旧流式数据，零配置直接可用）
+  const gridCoords = useMemo(() => {
+    const m = new Map<string, NavAppGrid>();
+    apps.forEach((a, i) => {
+      const g = a.grid;
+      if (g && Number.isFinite(g.x) && Number.isFinite(g.y) && g.w >= 1 && g.h >= 1) m.set(a.id, g);
+      else m.set(a.id, { x: i % GRID_COLS, y: Math.floor(i / GRID_COLS), w: a.embed ? 2 : 1, h: a.embed ? 2 : 1 });
+    });
+    return m;
+  }, [apps]);
+
+  // 编辑态鼠标拖拽（网格吸附）：mousedown 记录起点 → mousemove 累计格数偏移 → mouseup 提交落位
+  const [gridDrag, setGridDrag] = useState<{ appId: string; startX: number; startY: number; orig: NavAppGrid; dx: number; dy: number } | null>(null);
+  const gridDragMoved = useRef(false);
+  useEffect(() => {
+    if (!gridDrag) return;
+    const onMove = (e: MouseEvent) => {
+      const dx = Math.round((e.clientX - gridDrag.startX) / cellW);
+      const dy = Math.round((e.clientY - gridDrag.startY) / cellH);
+      if (dx !== gridDrag.dx || dy !== gridDrag.dy) {
+        gridDragMoved.current = true;
+        setGridDrag((s) => (s ? { ...s, dx, dy } : s));
+      }
+    };
+    const onUp = () => {
+      const { appId, orig, dx, dy } = gridDrag;
+      const nx = Math.max(0, orig.x + dx);
+      const ny = Math.max(0, orig.y + dy);
+      if (nx !== orig.x || ny !== orig.y) onGridMove?.(appId, group.id, { ...orig, x: nx, y: ny });
+      setGridDrag(null);
+      // 拖拽后抑制随之触发的 click（防误开编辑弹窗），下一宏任务恢复
+      window.setTimeout(() => { gridDragMoved.current = false; }, 0);
+    };
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("mouseup", onUp);
+    return () => {
+      window.removeEventListener("mousemove", onMove);
+      window.removeEventListener("mouseup", onUp);
+    };
+  }, [gridDrag, cellW, cellH, group.id, onGridMove]);
+
+  const startGridDrag = (appId: string, e: ReactMouseEvent) => {
+    const orig = gridCoords.get(appId);
+    if (!orig || !onGridMove) return;
+    gridDragMoved.current = false;
+    e.preventDefault();
+    e.stopPropagation();
+    setGridDrag({ appId, startX: e.clientX, startY: e.clientY, orig, dx: 0, dy: 0 });
+  };
+
   return (
     <div
       style={{ paddingTop: isFirstGroup ? firstGap : 0, paddingBottom: bottomGap }}
@@ -347,6 +454,63 @@ export function NavBoard({
           }`}
         >
           {dragActive && <p className="text-sm">松手放到该分组</p>}
+        </div>
+      ) : gridEnabled ? (
+        // ===== v1.54.0 网格自由布局画布（#15）：卡片绝对定位 + 编辑态鼠标拖拽吸附；
+        // 分组保留为可视框（标题即框名）；跨组移动走右键「移动到分组」或编辑弹窗换组
+        <div
+          className="relative"
+          style={{ height: Math.max(...[...gridCoords.values()].map((c) => c.y + c.h)) * cellH }}
+        >
+          {apps.map((a, i) => {
+            const c = gridCoords.get(a.id)!;
+            const dragging = gridDrag?.appId === a.id;
+            const gx = Math.max(0, c.x + (dragging ? gridDrag!.dx : 0));
+            const gy = Math.max(0, c.y + (dragging ? gridDrag!.dy : 0));
+            return (
+              <div
+                key={a.id}
+                className="absolute"
+                style={{
+                  left: gx * cellW,
+                  top: gy * cellH,
+                  width: c.w * cellW - gridGap,
+                  height: c.h * cellH - gridGap,
+                  zIndex: dragging ? 30 : 1,
+                  transition: dragging ? "none" : "left 150ms ease, top 150ms ease",
+                  opacity: dragging ? 0.9 : 1,
+                }}
+                onMouseDown={editMode ? (e) => startGridDrag(a.id, e) : undefined}
+                onClickCapture={(e) => { if (gridDragMoved.current) { e.preventDefault(); e.stopPropagation(); } }}
+                onContextMenu={(e) => onAppContextMenu?.(a, altUrls[i], altZone, e)}
+              >
+                <AppCard
+                  app={a}
+                  iconMap={iconMap}
+                  url={urls[i]}
+                  layout={layout}
+                  cardSize={c.w * cellW - gridGap}
+                  cardHeight={c.h * cellH - gridGap}
+                  iconSize={iconSize}
+                  cardStyle={cardStyle}
+                  iconShape={iconShape}
+                  editMode={!!editMode}
+                  onEditApp={onEditApp}
+                />
+                {editMode && (
+                  <button
+                    type="button"
+                    onMouseDown={(e) => e.stopPropagation()}
+                    onClick={() => onEditApp(a)}
+                    title={`编辑「${a.name}」`}
+                    className="absolute top-1.5 left-1.5 z-10 w-6 h-6 rounded-full bg-white/90 text-fuchsia-600 flex items-center justify-center shadow-sm"
+                  >
+                    <Pencil size={12} />
+                  </button>
+                )}
+              </div>
+            );
+          })}
         </div>
       ) : (
         <div className="flex flex-wrap items-start" style={{ gap: gridGap }}>

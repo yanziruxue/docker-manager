@@ -119,6 +119,11 @@ export function NavAppModal({
   /** v1.52.23：上传本地图片到图标库目录 */
   const iconUploadRef = useRef<HTMLInputElement>(null);
   const [iconUploading, setIconUploading] = useState(false);
+  // ===== v1.54.0 卡片增强：iframe 网页嵌入（#14）+ 卡片自定义背景（#19） =====
+  const [embed, setEmbed] = useState<boolean>(initial?.embed === true);
+  const [bgImage, setBgImage] = useState(initial?.bgImage || "");
+  const [bgBlur, setBgBlur] = useState<number>(initial?.bgBlur ?? 0);
+  const [bgMask, setBgMask] = useState<number>(initial?.bgMask ?? 0);
 
   /** 上传本地图片 → POST /api/custom-icons/upload（raw body；名称预填项目名，回落文件名） */
   const handleIconUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -208,6 +213,12 @@ export function NavAppModal({
       app.isPublic = initial?.isPublic ?? false;
       app.iconZoom = initial?.iconZoom ?? 100;
     }
+    // v1.54.0 卡片增强字段：iframe 嵌入 + 自定义背景（所有卡片形态通用；不覆盖既有网格坐标）
+    app.embed = embed;
+    app.bgImage = bgImage.trim();
+    app.bgBlur = bgBlur;
+    app.bgMask = bgMask;
+    if (initial?.grid) app.grid = initial.grid;
     onSave(groupId, app);
   };
 
@@ -416,6 +427,50 @@ export function NavAppModal({
               placeholder="仅自己备忘，鼠标悬停卡片时显示"
             />
           </Field>
+
+          {/* ===== v1.54.0 卡片增强：iframe 网页嵌入（#14）+ 卡片自定义背景（#19） ===== */}
+          <div className="rounded-xl border border-slate-100 bg-slate-50/60 px-3 py-2.5 space-y-2.5">
+            <div className="flex items-center gap-2">
+              <input
+                id="nav-app-embed"
+                type="checkbox"
+                checked={embed}
+                onChange={(e) => setEmbed(e.target.checked)}
+                className="w-4 h-4 accent-fuchsia-600 flex-shrink-0"
+              />
+              <label htmlFor="nav-app-embed" className="flex-1 text-[13px] text-slate-700 leading-5 cursor-pointer select-none">
+                iframe 网页嵌入
+                <span className="block text-[11px] text-slate-400">卡片内直接渲染「外网链接」网页（Grafana / 监控面板等）；建议搭配网格布局放大卡片</span>
+              </label>
+            </div>
+            <div>
+              <span className="block text-[11px] text-slate-500 mb-1">卡片背景图 URL（可选）</span>
+              <input
+                className={inputCls + " text-[12px]"}
+                value={bgImage}
+                onChange={(e) => setBgImage(e.target.value)}
+                placeholder="http(s) / data: / /api/nav-wallpapers/…（留空 = 无）"
+              />
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-[11px] text-slate-500 w-16 flex-shrink-0">背景模糊</span>
+              <input
+                type="range" min={0} max={20} step={1} value={bgBlur}
+                onChange={(e) => setBgBlur(Number(e.target.value))}
+                className="flex-1 accent-fuchsia-600"
+              />
+              <span className="text-[11px] text-slate-400 tabular-nums w-8 text-right">{bgBlur}px</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-[11px] text-slate-500 w-16 flex-shrink-0">遮罩浓度</span>
+              <input
+                type="range" min={0} max={90} step={5} value={bgMask}
+                onChange={(e) => setBgMask(Number(e.target.value))}
+                className="flex-1 accent-fuchsia-600"
+              />
+              <span className="text-[11px] text-slate-400 tabular-nums w-8 text-right">{bgMask}%</span>
+            </div>
+          </div>
         </div>
 
         <div className="flex items-center gap-2 px-5 py-3 border-t border-slate-100">

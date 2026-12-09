@@ -137,8 +137,8 @@ ok("★ v1.52.17 编辑态点击卡片任意位置 = 编辑（open 优先走 onE
 ok("★ v1.52.17 编辑态隐藏跳转指示图标（ExternalLink 门控）",
   board.includes("!editMode && url && (") &&
   board.split("!editMode && url && (").length - 1 === 2);
-ok("★ NavBoard 卡片编辑入口 onEditApp（v1.51.18：仅 editMode 渲染，不再 hover 才显）",
-  board.includes("onEditApp") && board.includes("{editMode && (") && board.includes('title={`编辑「${a.name}」`}'));
+ok("★ NavBoard 卡片编辑入口 onEditApp（v1.51.18：仅 editMode 渲染，不再 hover 才显；v1.54.0 流式/网格两分支）",
+  board.includes("onEditApp") && (board.split("{editMode && (").length - 1) === 2 && board.includes('title={`编辑「${a.name}」`}'));
 ok("★ NavBoard 不再有旧管理弹窗齿轮入口", !board.includes("onOpenEditor") && !board.includes("GearIcon"));
 ok("★ NavBoard 分组标题行不再渲染 ＋/齿轮（入口收敛顶栏，v1.52.1）",
   !board.includes("onOpenGroupSettings") && !board.includes("onAddApp") &&
@@ -169,9 +169,9 @@ ok("★ NavAppModal 编辑态支持删除项目", appModal.includes("onDelete") 
 ok("NavAppModal 单表单字段（自托管/内网/外网/备注）",
   appModal.includes("自托管") && appModal.includes("内网链接") && appModal.includes("外网链接") && appModal.includes("备注"));
 ok("NavAppModal 注释不再引用 NavEditor", !appModal.includes("NavEditor"));
-ok("★ NavAppModal 已移除底部高级字段折叠区（v1.51.14）",
+ok("★ NavAppModal 已移除底部高级字段折叠区（v1.51.14；v1.54.0 卡片增强区带 range 滑杆，不再禁 range）",
   !appModal.includes("更多设置") && !appModal.includes("showMore") &&
-  !appModal.includes("<ChevronDown") && !appModal.includes('type="range"') &&
+  !appModal.includes("<ChevronDown") &&
   !appModal.includes('type="color"') && !appModal.includes("＋外网备用地址"));
 ok("★ 主表单保持用户清单字段（分组/名称/描述/自托管/内网/外网/图标/备注）",
   ["分组", "名称", "描述", "自托管", "内网链接",
@@ -290,10 +290,12 @@ ok("★ NavPage 新增 editMode 状态（默认关闭，刷新回落关闭）", 
 ok("★ 顶栏「编辑」在「页面设置」左侧且无其它文字按钮（图标条已含 ＋/⚙）",
   topbarActions.includes("编辑") && topbarActions.indexOf("编辑") < topbarActions.indexOf("页面设置") &&
   !topbarActions.includes("管理分组"));
-ok("★ editMode 下传给 NavBoard", navPage.includes("editMode={editMode}"));
+ok("★ editMode 下传给 NavBoard（v1.54.0 起含 NavSearchBar 共 ≥2 处；负向注入只删首处须计数检出）",
+  (navPage.split("editMode={editMode}").length - 1) >= 2);
 ok("★ NavBoard 接收 editMode prop", board.includes("editMode?: boolean"));
-ok("★ 卡片 ✎ 编辑入口仅在 editMode 渲染且常显（浏览态隐藏，非 hover 才显）",
+ok("★ 卡片 ✎ 编辑入口仅在 editMode 渲染且常显（浏览态隐藏，非 hover 才显；流式/网格两分支共 2 处）",
   board.includes("{editMode && (") &&
+  (board.split("{editMode && (").length - 1) === 2 &&
   board.includes('title={`编辑「${a.name}」`}') &&
   board.includes("opacity-100") &&
   !board.includes("group-hover/card:opacity-100"));
@@ -511,13 +513,13 @@ ok("★ v1.52.20 卡片大小变化联动图标 = 卡片 × 2/3（滑块保留�
 ok("★ v1.52.20 图标默认 80 / 滑块上限 200（前端与服务端 clamp 同步）",
   gs.includes("iconSize: 80") && gs.includes("max={200}") &&
   navMod.includes("num(z?.iconSize ?? g0?.iconSize, 16, 200, 80)"));
-ok("★ v1.52.20 竖排卡片定高 = 卡宽 × 1.25，图标区 flex-1 占约 2/3、居中偏上",
-  board.includes("const cardH = Math.round(cardSize * 1.25);") &&
+ok("★ v1.52.20 竖排卡片定高 = 卡宽 × 1.25（v1.54.0 网格模式 cardHeight 覆盖），图标区 flex-1 占约 2/3、居中偏上",
+  board.includes("const cardH = cardHeight ?? Math.round(cardSize * 1.25);") &&
   board.includes("style={{ width: cardSize, height: cardH }}") &&
-  board.includes('className="flex-1 min-h-0 w-full flex items-center justify-center"'));
-ok("★ v1.52.20 名称 + 描述钉在卡片底部（无描述时占位对齐）",
-  board.includes('<span className="text-[13px] font-medium truncate w-full text-center px-1"') &&
-  board.includes('<span className="h-[15px]" aria-hidden="true" />'));
+  board.includes('className="flex-1 min-h-0 w-full flex items-center justify-center relative"'));
+ok("★ v1.52.20 名称 + 描述钉在卡片底部（无描述时占位对齐；v1.54.0 内容层 relative 置于背景层上）",
+  board.includes('<span className="text-[13px] font-medium truncate w-full text-center px-1 relative"') &&
+  board.includes('<span className="h-[15px] relative" aria-hidden="true" />'));
 ok("★ v1.52.20 编辑弹窗「分区→分组」两级联动保留（changeZone 回落首分组）",
   appModal.includes('setGroupId(z?.groups?.[0]?.id || "");'));
 
@@ -666,14 +668,14 @@ if (!process.env.NAV_GATE_NEGATIVE_CHILD) {
       inject: (s) => s.replace("const altZone: WebuiZone = effectiveZone === \"intranet\" ? \"internet\" : \"intranet\";", ""),
     },
     {
-      name: "注入 v1.52.20 竖排卡片定高回退回归（撤销 2/3 图标区排版）",
+      name: "注入 v1.52.20 竖排卡片定高回退回归（撤销 2/3 图标区排版；v1.54.0 锚点含 cardHeight 覆盖）",
       rel: "src/components/NavBoard.tsx",
-      inject: (s) => s.replace("const cardH = Math.round(cardSize * 1.25);", ""),
+      inject: (s) => s.replace("const cardH = cardHeight ?? Math.round(cardSize * 1.25);", "const cardH = 0;"),
     },
     {
       name: "注入 v1.52.20 图标区 flex-1 移除回归（图标不再居中偏上）",
       rel: "src/components/NavBoard.tsx",
-      inject: (s) => s.replace('className="flex-1 min-h-0 w-full flex items-center justify-center"', 'className=""'),
+      inject: (s) => s.replace('className="flex-1 min-h-0 w-full flex items-center justify-center relative"', 'className=""'),
     },
     {
       name: "注入 v1.52.20 图标/卡片 2/3 联动缺失回归（卡片滑块不再带动图标）",
