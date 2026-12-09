@@ -78,6 +78,7 @@ import { getSettings, saveSettings, redactSettings, secretsAreEncrypted } from "
 import { getNavGroups, saveNavGroups } from "./nav-groups.js";
 import { getNavPageSettings, saveNavPageSettings } from "./nav-page-settings.js";
 import { recordNavVisit } from "./nav-stats.js";
+import { getNavTodos, saveNavTodos } from "./nav-todos.js";
 import { getNavWeather } from "./weather.js";
 import {
   resolveCustomIconDir,
@@ -2245,6 +2246,18 @@ app.put("/api/nav-page-settings", (req, res) => {
     res.json({ success: true, data });
   } catch (err: any) {
     res.status(500).json({ success: false, error: err?.message || "保存导航页面设置失败" });
+  }
+});
+
+/** 待办/备忘录（v1.57.0，照搬 FlatNas 待办组件）：GET 拉取 + POST 整体落盘（多端按 REST 落盘一致） */
+app.get("/api/nav-todos", (_req, res) => {
+  res.json({ success: true, data: getNavTodos() });
+});
+app.post("/api/nav-todos", (req, res) => {
+  try {
+    res.json({ success: true, data: saveNavTodos(req.body?.todos ?? req.body) });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || "保存待办失败" });
   }
 });
 

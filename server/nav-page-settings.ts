@@ -99,6 +99,9 @@ function normalizeNavPageSettings(v: any): Record<string, unknown> {
   if (o.calculatorEnabled === true) out.calculatorEnabled = true;
   if (o.quoteEnabled === true) out.quoteEnabled = true;
   if (o.visitorStatsEnabled === true) out.visitorStatsEnabled = true;
+  // ===== v1.57.0 批次二：日历 / 待办部件开关 =====
+  if (o.calendarEnabled === true) out.calendarEnabled = true;
+  if (o.todoEnabled === true) out.todoEnabled = true;
   // 天气联动环境效果：仅显式 true
   if (o.weatherAutoEffect === true) out.weatherAutoEffect = true;
   // 白昼遮罩：enabled 显式 true；day/night 钳制 0~90（默认白天 25 / 夜间 55）

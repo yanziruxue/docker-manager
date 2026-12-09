@@ -337,6 +337,39 @@ export function NavGroupSettingsModal({
       }),
     );
 
+  // ===== v1.57.0 分区 / 分组拖拽排序（照搬 FlatNas 分组管理拖拽排序；与上移/下移按钮并存） =====
+  const [dragZoneId, setDragZoneId] = useState<string | null>(null);
+  const [dragGroupId, setDragGroupId] = useState<string | null>(null);
+  const reorderZone = (targetId: string) => {
+    if (!dragZoneId || dragZoneId === targetId) return;
+    setDraft((prev) => {
+      const from = prev.findIndex((z) => z.id === dragZoneId);
+      const to = prev.findIndex((z) => z.id === targetId);
+      if (from < 0 || to < 0) return prev;
+      const next = [...prev];
+      const [moved] = next.splice(from, 1);
+      next.splice(to, 0, moved);
+      return next;
+    });
+    setDragZoneId(null);
+  };
+  const reorderGroup = (targetId: string) => {
+    if (!dragGroupId || dragGroupId === targetId) return;
+    setDraft((prev) =>
+      prev.map((z) => {
+        if (z.id !== selectedZoneId) return z;
+        const from = z.groups.findIndex((g) => g.id === dragGroupId);
+        const to = z.groups.findIndex((g) => g.id === targetId);
+        if (from < 0 || to < 0) return z;
+        const groups = [...z.groups];
+        const [moved] = groups.splice(from, 1);
+        groups.splice(to, 0, moved);
+        return { ...z, groups };
+      }),
+    );
+    setDragGroupId(null);
+  };
+
   // 分区新建 / 删除（v1.55.1：新建改为弹窗输入名称，确定后才创建）
   const addZone = () => {
     // v1.52.9：创建分区即自动创建一个与分区同名的默认分组，分区下永不出现 0 分组
@@ -440,6 +473,11 @@ export function NavGroupSettingsModal({
                   return (
                     <div
                       key={z.id}
+                      draggable
+                      onDragStart={() => setDragZoneId(z.id)}
+                      onDragOver={(e) => e.preventDefault()}
+                      onDrop={() => reorderZone(z.id)}
+                      onDragEnd={() => setDragZoneId(null)}
                       onClick={() => {
                         setSelectedZoneId(z.id);
                         setEditingGroupId(null);
@@ -538,6 +576,11 @@ export function NavGroupSettingsModal({
                 activeZone.groups.map((g, idx) => (
                   <div
                     key={g.id}
+                    draggable
+                    onDragStart={() => setDragGroupId(g.id)}
+                    onDragOver={(e) => e.preventDefault()}
+                    onDrop={() => reorderGroup(g.id)}
+                    onDragEnd={() => setDragGroupId(null)}
                     className="group/row flex items-center gap-2 px-2.5 py-2 rounded-lg border border-transparent hover:bg-white transition-colors"
                   >
                     {editingGroupId === g.id ? (

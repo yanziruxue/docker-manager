@@ -10,9 +10,10 @@
  * 部件卡片视觉与卡片墙一致（白底毛玻璃圆角），横向 flex-wrap 排布；各部件独立渲染，NavPage 负责开关与布局。
  */
 import { useEffect, useState } from "react";
-import { CloudSun, Quote, Search } from "lucide-react";
+import { CloudSun, Plus, Quote, Search, X } from "lucide-react";
 import type { NavCountdown, NavSearchEngine } from "../types";
-import { getNavWeatherApi } from "../api";
+import { getNavTodosApi, getNavWeatherApi, saveNavTodosApi, type NavTodoEntry } from "../api";
+import { dayInfo } from "../utils/lunar";
 
 /** 内置默认引擎（settings.searchEngines 为空时回落） */
 export const DEFAULT_SEARCH_ENGINES: NavSearchEngine[] = [
@@ -305,6 +306,171 @@ export function NavQuote() {
         <p className="text-[13px] text-slate-700 leading-snug">{q.t}</p>
         <p className="text-[11px] text-slate-400 mt-0.5">—— {q.a}</p>
       </div>
+    </div>
+  );
+}
+
+// ============ v1.57.0 批次二：日历 / 待办备忘录 ============
+
+const WEEK_LABELS = ["日", "一", "二", "三", "四", "五", "六"];
+
+/** 日历部件（照搬 FlatNas 日历）：紧凑条 / 月视图两种视图；农历 + 节气 + 传统节日与公历节日 */
+export function NavCalendar() {
+  const today = new Date();
+  const [view, setView] = useState<"bar" | "month">("bar");
+  // 月视图游标（年月），默认当月
+  const [cursor, setCursor] = useState(() => new Date(today.getFullYear(), today.getMonth(), 1));
+  const year = cursor.getFullYear();
+  const month = cursor.getMonth();
+  const firstDow = new Date(year, month, 1).getDay(); // 0=周日
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const info = dayInfo(today);
+  const todayLunar = info.lunar;
+  const todayTag = info.fest || info.term || todayLunar?.dayName || "";
+  // 月视图单元格：前置空位 + 每日
+  const cells: (Date | null)[] = [
+    ...Array.from({ length: firstDow }, () => null),
+    ...Array.from({ length: daysInMonth }, (_, i) => new Date(year, month, i + 1)),
+  ];
+  return (
+    <div className="bg-white/70 backdrop-blur-md rounded-2xl px-4 py-3 shadow-sm w-[252px]" title="日历（农历/节气/节日）">
+      {view === "bar" ? (
+        <button type="button" onClick={() => setView("month")} className="w-full text-left" title="点击展开月视图">
+          <p className="text-[12px] text-slate-500">{today.getFullYear()}年{today.getMonth() + 1}月{today.getDate()}日 周{WEEK_LABELS[today.getDay()]}</p>
+          <p className="text-[15px] font-semibold text-slate-800">
+            {todayLunar ? `${todayLunar.yearName} ${todayLunar.dayName}` : "农历不可用"}
+            <span className="ml-2 text-[12px] font-normal text-fuchsia-500">{todayTag}</span>
+          </p>
+        </button>
+      ) : (
+        <div>
+          <div className="flex items-center justify-between mb-2">
+            <button type="button" onClick={() => setCursor(new Date(year, month - 1, 1))} className="px-2 py-0.5 text-slate-500 hover:text-rose-600 text-sm" title="上个月">‹</button>
+            <button type="button" onClick={() => setView("bar")} className="text-[13px] font-semibold text-slate-700 hover:text-rose-600" title="收起为紧凑条">
+              {year}年{month + 1}月
+            </button>
+            <button type="button" onClick={() => setCursor(new Date(year, month + 1, 1))} className="px-2 py-0.5 text-slate-500 hover:text-rose-600 text-sm" title="下个月">›</button>
+          </div>
+          <div className="grid grid-cols-7 gap-y-0.5 text-center">
+            {WEEK_LABELS.map((w) => (
+              <span key={w} className="text-[11px] text-slate-400">{w}</span>
+            ))}
+            {cells.map((d, i) => {
+              if (!d) return <span key={`e${i}`} />;
+              const di = dayInfo(d);
+              const isToday = d.toDateString() === today.toDateString();
+              const tag = di.fest || di.term || di.lunar?.dayName || "";
+              return (
+                <span
+                  key={d.getTime()}
+                  className={`text-[11px] leading-tight rounded-md px-0.5 py-0.5 truncate ${
+                    isToday ? "bg-fuchsia-500 text-white font-semibold"
+                      : di.fest ? "text-rose-500 font-medium"
+                        : di.weekend ? "text-rose-400" : "text-slate-600"
+                  }`}
+                  title={`${d.getDate()}日${di.lunar ? ` · 农历${di.lunar.monthName}${di.lunar.dayName}` : ""}${di.term ? ` · ${di.term}` : ""}${di.fest ? ` · ${di.fest}` : ""}`}
+                >
+                  {tag}
+                </span>
+              );
+            })}
+          </div>
+          <p className="text-[10px] text-slate-400 mt-1.5 leading-tight">
+            格内显示农历日 / 节气 / 节日（优先级：节日 &gt; 节气 &gt; 农历）；法定调休安排以官方公告为准。
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** 待办/备忘录部件（照搬 FlatNas 待办）：服务端落盘（/api/nav-todos），改动即存 + 15 秒轮询多端一致 */
+export function NavTodos() {
+  const [items, setItems] = useState<NavTodoEntry[]>([]);
+  const [input, setInput] = useState("");
+  const [loaded, setLoaded] = useState(false);
+  const load = () => getNavTodosApi()
+    .then((r) => { setItems(r || []); setLoaded(true); })
+    .catch(() => setLoaded(true));
+  useEffect(() => {
+    load();
+    const t = setInterval(load, 15000);
+    return () => clearInterval(t);
+  }, []);
+  const persist = (next: NavTodoEntry[]) => {
+    setItems(next);
+    saveNavTodosApi(next).catch(() => { /* 保存失败下次轮询/操作重试 */ });
+  };
+  const add = () => {
+    const text = input.trim();
+    if (!text) return;
+    persist([...items, { id: `t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`, text, done: false, createdAt: new Date().toISOString() }]);
+    setInput("");
+  };
+  const toggle = (id: string) =>
+    persist(items.map((t) => (t.id === id ? { ...t, done: !t.done, doneAt: !t.done ? new Date().toISOString() : undefined } : t)));
+  const remove = (id: string) => persist(items.filter((t) => t.id !== id));
+  const doneCount = items.filter((t) => t.done).length;
+  return (
+    <div className="bg-white/70 backdrop-blur-md rounded-2xl px-4 py-3 shadow-sm w-[260px]" title="待办 / 备忘录（服务端落盘，多端一致）">
+      <div className="flex items-center gap-1.5 mb-2">
+        <input
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          onKeyDown={(e) => { if (e.key === "Enter") add(); }}
+          placeholder="记点什么，回车添加…"
+          maxLength={500}
+          className="flex-1 min-w-0 px-2 py-1 text-[12px] bg-white border border-slate-200 rounded-lg text-slate-700 focus:outline-none focus:border-rose-300"
+        />
+        <button
+          type="button"
+          onClick={add}
+          disabled={!input.trim()}
+          className="px-2 py-1 text-[12px] text-white bg-rose-500 rounded-lg hover:bg-rose-600 disabled:opacity-40 flex-shrink-0"
+          title="添加待办"
+        >
+          <Plus size={13} />
+        </button>
+      </div>
+      <div className="max-h-[168px] overflow-y-auto space-y-1">
+        {!loaded ? (
+          <p className="text-[11px] text-slate-400 py-2">待办加载中…</p>
+        ) : items.length === 0 ? (
+          <p className="text-[11px] text-slate-400 py-2">还没有待办，随手记一条吧</p>
+        ) : (
+          items.map((t) => (
+            <div key={t.id} className="flex items-center gap-1.5 group/td">
+              <button
+                type="button"
+                onClick={() => toggle(t.id)}
+                className={`w-3.5 h-3.5 rounded-full border flex-shrink-0 flex items-center justify-center ${
+                  t.done ? "bg-emerald-500 border-emerald-500" : "border-slate-300 hover:border-rose-400"
+                }`}
+                title={t.done ? "标记为未完成" : "标记为已完成"}
+              >
+                {t.done && <span className="text-white text-[9px] leading-none">✓</span>}
+              </button>
+              <span
+                className={`flex-1 min-w-0 text-[12px] truncate ${t.done ? "text-slate-400 line-through" : "text-slate-700"}`}
+                title={t.text}
+              >
+                {t.text}
+              </span>
+              <button
+                type="button"
+                onClick={() => remove(t.id)}
+                className="p-0.5 text-slate-300 hover:text-red-500 opacity-0 group-hover/td:opacity-100 transition-opacity flex-shrink-0"
+                title="删除待办"
+              >
+                <X size={12} />
+              </button>
+            </div>
+          ))
+        )}
+      </div>
+      {loaded && items.length > 0 && (
+        <p className="text-[10px] text-slate-400 mt-1.5">共 {items.length} 条 · 已完成 {doneCount}</p>
+      )}
     </div>
   );
 }

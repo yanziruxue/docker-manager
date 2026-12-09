@@ -1082,6 +1082,10 @@ export interface NavPageSettings {
   weatherAutoEffect?: boolean;
   /** v1.56.0 访客统计页脚开关（默认关；总访问/今日访问走服务端计数，在线时长为页面停留时间） */
   visitorStatsEnabled?: boolean;
+  /** v1.57.0 日历部件开关（默认关；农历/节气/传统节日，月视图） */
+  calendarEnabled?: boolean;
+  /** v1.57.0 待办/备忘录部件开关（默认关；数据服务端落盘，多端拉取一致） */
+  todoEnabled?: boolean;
   /** 环境天气效果 */
   weather?: NavWeather;
   /** 白昼模式 */

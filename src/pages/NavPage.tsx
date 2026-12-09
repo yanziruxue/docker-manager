@@ -18,7 +18,9 @@ import { NavBoard, useNavIconMap } from "../components/NavBoard";
 import { NavAppModal } from "../components/NavAppModal";
 import { NavGroupSettingsModal } from "../components/NavGroupSettingsModal";
 import { NavPageSettingsModal } from "../components/NavPageSettingsModal";
-import { NavCalculator, NavClock, NavCountdowns, NavQuote, NavSearchBar, NavWeatherWidget } from "../components/NavWidgets";
+import { NavSidebar } from "../components/NavSidebar";
+import { NavBookmarkImportModal } from "../components/NavBookmarkImportModal";
+import { NavCalculator, NavCalendar, NavClock, NavCountdowns, NavQuote, NavSearchBar, NavTodos, NavWeatherWidget } from "../components/NavWidgets";
 import { WeatherEffect } from "../components/WeatherEffect";
 import { getNavWeatherApi, listNavWallpapersApi, recordNavVisitApi } from "../api";
 import type { Container, NavAppGrid, NavAppItem, NavGroup, NavZone, NavPageSettings, NavNetworkMode, NavTheme } from "../types";
@@ -239,6 +241,18 @@ export function NavPage({ navZones, onSaveNavZones, containers, navPageSettings,
     }];
     onSaveNavZones(sample);
   };
+
+  // ===== v1.57.0 侧边栏（照搬 FlatNas）：书签/分组双视图 + 快捷入口 + Ctrl+B 固定展开 =====
+  const sidebarEnabled = true; // 常驻（收起为图标栏不占空间）；后续如需开关在页面设置加字段
+  // 侧边栏拖拽排序 / 置顶：与设置弹窗同口径整体落盘
+  const handleReorderZones = useCallback(
+    (next: NavZone[]) => {
+      setPreviewZones(next);
+      onSaveNavZones(next);
+    },
+    [onSaveNavZones],
+  );
+  const [importModalOpen, setImportModalOpen] = useState(false);
 
   // v1.51.11：项目 CRUD 直接对 zones 做不可变更新并落盘，不再经 NavEditor 中转
   const openAddApp = (groupId: string) => setAppModal({ open: true, initial: null, groupId });
@@ -463,7 +477,21 @@ export function NavPage({ navZones, onSaveNavZones, containers, navPageSettings,
   const navNetworkMode: NavNetworkMode = settings.navNetworkMode || "auto";
 
   return (
-    <div className={`relative isolate min-h-full ${fallbackBg} p-6 overflow-hidden`}>
+    <div className={`relative isolate min-h-full ${fallbackBg} pt-6 pr-6 pb-6 pl-[68px] overflow-hidden`}>
+      {/* v1.57.0 侧边栏：默认收起为左侧图标栏，悬停/Ctrl+B 展开 */}
+      {sidebarEnabled && (
+        <NavSidebar
+          zones={renderZones}
+          isAll={isAll}
+          effectiveTab={effectiveTab}
+          editMode={editMode}
+          onSelectZone={setNavTab}
+          onAddApp={() => openAddApp(defaultAddGroupId() || "")}
+          onOpenGroupSettings={() => openGroupSettings(undefined, isAll ? undefined : effectiveTab)}
+          onReorderZones={handleReorderZones}
+          onImportBookmarks={() => setImportModalOpen(true)}
+        />
+      )}
       {/* 背景图层（置于内容之下，模糊仅作用于背景图；轮播双图层交叉淡入） */}
       {rotateMode && (
         <>
@@ -586,12 +614,14 @@ export function NavPage({ navZones, onSaveNavZones, containers, navPageSettings,
       {settings.searchBarEnabled && (
         <NavSearchBar engines={settings.searchEngines || []} onQuery={setNavQuery} editMode={editMode} />
       )}
-      {(settings.clockEnabled || settings.weatherCfg || (settings.countdowns || []).length > 0 || settings.calculatorEnabled || settings.quoteEnabled) && (
+      {(settings.clockEnabled || settings.weatherCfg || (settings.countdowns || []).length > 0 || settings.calculatorEnabled || settings.quoteEnabled || settings.calendarEnabled || settings.todoEnabled) && (
         <div className="flex items-center gap-3 flex-wrap mb-2">
           {settings.clockEnabled && <NavClock />}
           {settings.weatherCfg && <NavWeatherWidget />}
           {settings.calculatorEnabled && <NavCalculator />}
           {settings.quoteEnabled && <NavQuote />}
+          {settings.calendarEnabled && <NavCalendar />}
+          {settings.todoEnabled && <NavTodos />}
           <NavCountdowns items={settings.countdowns || []} />
         </div>
       )}
@@ -702,12 +732,21 @@ export function NavPage({ navZones, onSaveNavZones, containers, navPageSettings,
         </footer>
       )}
 
+      {/* v1.57.0 浏览器书签导入弹窗（侧边栏 → 导入书签） */}
+      {importModalOpen && (
+        <NavBookmarkImportModal
+          existingZones={renderZones}
+          onSave={(next) => { setPreviewZones(next); onSaveNavZones(next); }}
+          onClose={() => setImportModalOpen(false)}
+        />
+      )}
+
       {/* v1.52.19 卡片右键菜单：①另一种网络模式打开 ②编辑 ③删除
           v1.54.0（#17/#15）：+ 复制项目 + 移动到分组（全部组平铺）+ 尺寸档位（网格模式） */}
       {ctxMenu && (() => {
         const fromGid = resolveGroupOf(ctxMenu.app.id);
         const gridMode = settings.gridEnabled === true;
-        const sizePresets: [number, number][] = [[1, 1], [2, 1], [1, 2], [2, 2], [3, 2], [2, 3], [4, 2]];
+        const sizePresets: [number, number][] = [[0.5, 1], [1, 1], [1.5, 1], [2, 1], [2.5, 1], [1, 2], [1.5, 2], [2, 2], [3, 2], [2, 3], [4, 2]];
         return (
           <>
             <div

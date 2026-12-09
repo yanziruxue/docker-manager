@@ -122,6 +122,8 @@ export function NavPageSettingsModal({
     dayNightMask: initial.dayNightMask,
     weatherAutoEffect: initial.weatherAutoEffect ?? false,
     visitorStatsEnabled: initial.visitorStatsEnabled ?? false,
+    calendarEnabled: initial.calendarEnabled ?? false,
+    todoEnabled: initial.todoEnabled ?? false,
     weather: initial.weather || "none",
     theme: initial.theme || "auto",
     navNetworkMode: initial.navNetworkMode || "auto",
@@ -609,6 +611,44 @@ export function NavPageSettingsModal({
               </label>
             </div>
             <p className="text-[11px] text-slate-400">内置 40 条精选语录按日期轮换（同一天稳定显示同一条），不依赖外部接口。</p>
+          </section>
+
+          {/* ===== v1.57.0 日历部件（照搬 FlatNas，农历/节气/节日） ===== */}
+          <section className="rounded-xl border border-slate-100 bg-slate-50/60 p-3">
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-medium text-slate-600">日历部件</p>
+              <label className="flex items-center gap-1.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={draft.calendarEnabled ?? false}
+                  onChange={(e) => patch({ calendarEnabled: e.target.checked })}
+                  className="accent-rose-500"
+                />
+                <span className="text-[12px] text-slate-500">启用</span>
+              </label>
+            </div>
+            <p className="text-[11px] text-slate-400 leading-relaxed">
+              紧凑条 / 月视图两种视图；内置农历（1900–2100）、二十四节气、传统节日与公历节日。法定调休安排以官方公告为准，不做预置。
+            </p>
+          </section>
+
+          {/* ===== v1.57.0 待办/备忘录部件（照搬 FlatNas，服务端落盘多端一致） ===== */}
+          <section className="rounded-xl border border-slate-100 bg-slate-50/60 p-3">
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-medium text-slate-600">待办 / 备忘录部件</p>
+              <label className="flex items-center gap-1.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={draft.todoEnabled ?? false}
+                  onChange={(e) => patch({ todoEnabled: e.target.checked })}
+                  className="accent-rose-500"
+                />
+                <span className="text-[12px] text-slate-500">启用</span>
+              </label>
+            </div>
+            <p className="text-[11px] text-slate-400 leading-relaxed">
+              任务清单与随手记录，数据服务端落盘（上限 200 条）；每次改动即存 + 15 秒轮询，多端打开一致。
+            </p>
           </section>
           </>)}
 

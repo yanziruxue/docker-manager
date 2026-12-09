@@ -37,6 +37,11 @@ const groupModalSrc = read("src/components/NavGroupSettingsModal.tsx");
 const navPageSrc = read("src/pages/NavPage.tsx");
 const pageSettingsServerSrc = read("server/nav-page-settings.ts");
 const navStatsServerSrc = read("server/nav-stats.ts");
+const navTodosServerSrc = read("server/nav-todos.ts");
+const lunarSrc = read("src/utils/lunar.ts");
+const widgetsSrc = read("src/components/NavWidgets.tsx");
+const sidebarSrc = read("src/components/NavSidebar.tsx");
+const importModalSrc = read("src/components/NavBookmarkImportModal.tsx");
 
 // --- types ---
 ok("types.ts NavGroup 新增 titleColor/autoHideTitle/bgImage/bgBlur/bgMask",
@@ -168,6 +173,41 @@ ok("NavPage 一键填充示例（FlatNas 首次启动自动填充的本地化映
   navPageSrc.includes("const fillSampleZones") &&
   navPageSrc.includes("一键填充示例"));
 
+// ============ v1.57.0 批次二（FlatNas 中风险 5 项） ============
+ok("types + server 批次二字段白名单（calendarEnabled/todoEnabled 归一化）",
+  typesSrc.includes("calendarEnabled?: boolean") && typesSrc.includes("todoEnabled?: boolean") &&
+  pageSettingsServerSrc.includes("if (o.calendarEnabled === true)") &&
+  pageSettingsServerSrc.includes("if (o.todoEnabled === true)"));
+ok("server nav-todos：独立落盘 + 归一化上限 200/500 字 + 去重 id",
+  navTodosServerSrc.includes("const MAX_TODOS = 200;") &&
+  /text\.trim\(\)\.slice\(0, 500\)|String\(raw\.text \?\? ""\)\.trim\(\)\.slice\(0, 500\)/.test(navTodosServerSrc) &&
+  navTodosServerSrc.includes("seen.add(id)") &&
+  navTodosServerSrc.includes("export function saveNavTodos"));
+ok("日历数据层：lunarInfo 201 项（1900–2100）+ 寿星公式节气 + 传统节日",
+  (() => { const m = lunarSrc.match(/const LUNAR_INFO = \[([\s\S]*?)\];/); return m ? (m[1].match(/0x[0-9a-fA-F]{5}/g) || []).length === 201 : false; })() &&
+  /Y \* 0\.2422 \+ TERM_C\[i\] - L/.test(lunarSrc) &&
+  lunarSrc.includes("festivalOf"));
+ok("NavCalendar 双视图（紧凑条/月视图）+ NavTodos 改动即存 + 15 秒轮询多端一致",
+  widgetsSrc.includes("setView(\"month\")") && widgetsSrc.includes("setView(\"bar\")") &&
+  widgetsSrc.includes("saveNavTodosApi(next)") && widgetsSrc.includes("setInterval(load, 15000)"));
+ok("NavSidebar：Ctrl+B 固定展开 / 悬停展开 / 双视图切换 / 分区拖拽排序与置顶",
+  /e\.key === "b" \|\| e\.key === "B"/.test(sidebarSrc) &&
+  sidebarSrc.includes("onMouseEnter={() => setHovered(true)}") &&
+  /setView\("bookmarks"\)/.test(sidebarSrc) && /setView\("groups"\)/.test(sidebarSrc) &&
+  sidebarSrc.includes("const pinZone") && sidebarSrc.includes("handleDrop"));
+ok("NavBookmarkImportModal：DOMParser 解析 Netscape HTML + 40 组/200 条上限 + 独立分区追加",
+  importModalSrc.includes("new DOMParser().parseFromString") &&
+  importModalSrc.includes("folders.slice(0, 40)") &&
+  /let quota = 200;/.test(importModalSrc) &&
+  importModalSrc.includes("onSave([...(existingZones || []), zone])"));
+ok("半格尺寸：server pickGrid 0.5 步进吸附 + NavBoard x/w 半格校验 + 拖拽 cellW/2 半格吸附",
+  /Math\.round\(n \* 2\) \/ 2/.test(serverGroupsSrc) &&
+  /g\.w >= 0\.5/.test(boardSrc) &&
+  /Math\.round\(\(e\.clientX - gridDrag\.startX\) \/ \(cellW \/ 2\)\) \/ 2/.test(boardSrc));
+ok("分区/分组设置弹窗拖拽排序（reorderZone/reorderGroup + draggable 行）",
+  groupModalSrc.includes("const reorderZone") && groupModalSrc.includes("const reorderGroup") &&
+  (groupModalSrc.match(/onDrop=\{\(\) => reorder/ig) || []).length === 2);
+
 // ============ ② 负向自检 ============
 console.log("\n== ② 负向自检（进程级注入 → 重跑本门禁应 exit 1） ==");
 const SELF = fileURLToPath(import.meta.url);
@@ -202,6 +242,16 @@ const NEGATIVES = [
       "const isDaytime = maskHour >= 6 && maskHour < 18;",
       "const isDaytime = true;",
     ),
+  },
+  {
+    name: "注入服务端半格吸附失效（pickGrid 半格落盘变整格回归）",
+    file: "server/nav-groups.ts",
+    inject: (s) => s.replace("const r = Math.round(n * 2) / 2;", "const r = Math.round(n);"),
+  },
+  {
+    name: "注入待办部件改动不落盘（多端不同步回归）",
+    file: "src/components/NavWidgets.tsx",
+    inject: (s) => s.replace("saveNavTodosApi(next).catch", "void 0; (() => {}).catch"),
   },
 ];
 

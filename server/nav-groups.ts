@@ -44,14 +44,23 @@ const backups = (raw: unknown, cap: number, each: number): string[] => {
   return raw.slice(0, 10).map((x) => str(x, each)).filter(Boolean).slice(0, cap);
 };
 
-/** 网格坐标（v1.54.0）：四值齐备且 x/y 非负才有效，否则 undefined（渲染回落组内序号自动迁移） */
+/** 网格坐标（v1.54.0 整数格；v1.57.0 x/w 支持半格步进 0.5）：四值齐备且 x/y 非负才有效，否则 undefined */
 function pickGrid(raw: unknown): { x: number; y: number; w: number; h: number } | undefined {
   const g = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : null;
   if (!g) return undefined;
-  const x = num(g.x, 0, 999, -1);
+  // 半格解析：0.5 步进吸附 + 范围钳制；y/h 仍为整数格
+  const half = (v: unknown, max: number): number => {
+    const n = typeof v === "number" && isFinite(v) ? v : NaN;
+    if (isNaN(n)) return -1;
+    const r = Math.round(n * 2) / 2;
+    return r < 0 || r > max ? -1 : r;
+  };
+  const x = half(g.x, 999);
   const y = num(g.y, 0, 999, -1);
-  if (x < 0 || y < 0) return undefined;
-  return { x, y, w: num(g.w, 1, 6, 1), h: num(g.h, 1, 99, 1) };
+  const w = half(g.w, 12);
+  const h = num(g.h, 1, 99, -1);
+  if (x < 0 || y < 0 || w < 0.5 || h < 1) return undefined;
+  return { x, y, w, h };
 }
 
 /** 卡片背景三件套（v1.54.0/1.55.0，卡片级与组级共用）：bgImage/bgBlur/bgMask */

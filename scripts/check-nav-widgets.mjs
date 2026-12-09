@@ -95,7 +95,10 @@ ok("NavBoard gridEnabled 网格画布分支（绝对定位 + 跨格尺寸）",
 ok("NavBoard 旧数据自动迁移：缺省坐标按组内序号分配（iframe 默认 2x2）",
   /x: i % GRID_COLS, y: Math\.floor\(i \/ GRID_COLS\), w: a\.embed \? 2 : 1, h: a\.embed \? 2 : 1/.test(boardSrc));
 ok("NavBoard 编辑态网格拖拽：mousedown 起点 / mousemove 格数吸附 / mouseup 提交 onGridMove",
-  boardSrc.includes("startGridDrag") && /Math\.round\(\(e\.clientX - gridDrag\.startX\) \/ cellW\)/.test(boardSrc) &&
+  boardSrc.includes("startGridDrag") &&
+  // v1.57.0：横向半格吸附（cellW/2 步进后 /2），纵向仍整格 cellH
+  /Math\.round\(\(e\.clientX - gridDrag\.startX\) \/ \(cellW \/ 2\)\) \/ 2/.test(boardSrc) &&
+  /Math\.round\(\(e\.clientY - gridDrag\.startY\) \/ cellH\)/.test(boardSrc) &&
   /onGridMove\?\.\(appId, group\.id, \{ \.\.\.orig, x: nx, y: ny \}\)/.test(boardSrc));
 ok("NavBoard 拖拽落位钳制非负（Math.max 0）",
   /const nx = Math\.max\(0, orig\.x \+ dx\);/.test(boardSrc) && /const ny = Math\.max\(0, orig\.y \+ dy\);/.test(boardSrc));

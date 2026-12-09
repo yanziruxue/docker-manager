@@ -1387,6 +1387,17 @@ export function getNavWeatherApi(): Promise<{
   return request<{ ok: boolean; provider: "qweather" | "xinzhi" | ""; temp?: number; text?: string; humidity?: number; updatedAt?: string; error?: string }>("/nav-weather", { method: "GET" });
 }
 
+/** 待办/备忘录（v1.57.0，照搬 FlatNas 待办组件） */
+export interface NavTodoEntry { id: string; text: string; done: boolean; createdAt: string; doneAt?: string }
+
+export function getNavTodosApi(): Promise<NavTodoEntry[]> {
+  return request<NavTodoEntry[]>("/nav-todos", { method: "GET" });
+}
+
+export function saveNavTodosApi(todos: NavTodoEntry[]): Promise<NavTodoEntry[]> {
+  return request<NavTodoEntry[]>("/nav-todos", { method: "POST", body: JSON.stringify({ todos }) });
+}
+
 /** 访客统计上报（v1.56.0，照搬 FlatNas 页脚访客统计）：导航页挂载调用一次 */
 export function recordNavVisitApi(): Promise<{ total: number; today: number }> {
   return request<{ total: number; today: number }>("/nav-visit", { method: "POST" });
