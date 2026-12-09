@@ -316,9 +316,9 @@ ok("★ 分区下内联「添加分组」入口", navPage.includes("addGroupToZo
 ok("★ 分组设置弹窗升级为分区+分组管理（新建/删除分区）", gs.includes("addZone") && gs.includes("removeZone") && gs.includes("新建分区"));
 ok("★ 服务端分区持久化：落盘 { zones } + 旧 {groups} 包裹默认分区迁移", navMod.includes("{ zones }") && navMod.includes("wrapLegacyAsZone") && navMod.includes("默认分区"));
 
-// v1.52.9：自动默认分组 / 分区至少一组（保留）；v1.52.10：恢复跨分区拖放
+// v1.52.9：自动默认分组 / 分区至少一组（保留）；v1.52.10：恢复跨分区拖放；v1.55.1：新建改弹窗预填默认名
 ok("★ 新建分区自动创建一个与分区同名的默认分组（设置弹窗）",
-  gs.includes("const name = `分区 ${draft.length + 1}`;") &&
+  gs.includes("setAddName(`分区 ${draft.length + 1}`);") &&
   gs.includes("groups: [{ id: genId(), name, apps: [] }]"));
 ok("★ 设置弹窗打开时为空组分区补齐同名默认分组",
   gs.includes("if (groups.length === 0) groups.push({ id: genId(), name: z.name, apps: [] });"));
@@ -843,7 +843,8 @@ if (!process.env.NAV_GATE_NEGATIVE_CHILD) {
     {
       name: "注入分区设置弹窗缺失 Esc 关闭回归",
       rel: "src/components/NavGroupSettingsModal.tsx",
-      inject: (s) => s.replace("useEscapeClose(() => {", "useEscapeClose_DISABLED(() => {"),
+      // v1.55.1：内层新建弹窗也走 Esc 栈，须两处一起禁用才能复现「整个弹窗脱离 Esc 栈」
+      inject: (s) => s.replaceAll("useEscapeClose(", "useEscapeClose_DISABLED("),
     },
     {
       name: "注入内联改名 Esc 未阻止冒泡回归",

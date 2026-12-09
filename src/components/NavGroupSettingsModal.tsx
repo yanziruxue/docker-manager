@@ -9,6 +9,8 @@
  * v1.52.9：新建分区自动带一个与分区同名的默认分组；分区下至少保留一个分组（禁止删最后一组）。
  * v1.55.0：照搬 FlatNas 分组设置——右侧配置按段落分区（📐 布局与间距 / 🎨 卡片样式 / 🔷 图标形状 /
  * 👥 分组设置）；「已自定义」徽章 + 重置为全局默认；组级设置（标题颜色 / 自动隐藏标题 / 组级卡片背景）。
+ * v1.55.1：「新建分区」「新建分组」改为两个独立输入弹窗（预填默认名，防误关 + Esc 可关 + Enter 提交），
+ * 创建后不再自动进入内联改名。
  * 草稿仍经 onPreview 上抛给背景页实时渲染，仅 onSave(zones) 整体落盘。
  */
 import { useEffect, useRef, useState } from "react";
@@ -240,6 +242,9 @@ export function NavGroupSettingsModal({
   const [selectedZoneId, setSelectedZoneId] = useState<string>(resolveInitialZoneId);
   const [editingZoneId, setEditingZoneId] = useState<string | null>(null);
   const [editingGroupId, setEditingGroupId] = useState<string | null>(null);
+  // v1.55.1：内层新建弹窗（null=关闭；"zone"=新建分区弹窗；"group"=新建分组弹窗）
+  const [addModal, setAddModal] = useState<null | "zone" | "group">(null);
+  const [addName, setAddName] = useState("");
   // v1.52.13：「应用到其他分区」下拉菜单开关
   const [applyMenuOpen, setApplyMenuOpen] = useState(false);
 
@@ -250,6 +255,8 @@ export function NavGroupSettingsModal({
     if (editingZoneId || editingGroupId) { setEditingZoneId(null); setEditingGroupId(null); return; }
     onClose();
   });
+  // v1.55.1：内层新建弹窗优先级更高——打开时 Esc 只关内层，不丢主弹窗草稿
+  useEscapeClose(() => setAddModal(null), 1, addModal !== null);
 
   const activeZone = draft.find((z) => z.id === selectedZoneId) || null;
 
@@ -330,14 +337,30 @@ export function NavGroupSettingsModal({
       }),
     );
 
-  // 分区新建 / 删除
+  // 分区新建 / 删除（v1.55.1：新建改为弹窗输入名称，确定后才创建）
   const addZone = () => {
     // v1.52.9：创建分区即自动创建一个与分区同名的默认分组，分区下永不出现 0 分组
-    const name = `分区 ${draft.length + 1}`;
-    const z: NavZone = { id: genId(), name, groups: [{ id: genId(), name, apps: [] }] };
-    setDraft((prev) => [...prev, z]);
-    setSelectedZoneId(z.id);
-    setEditingZoneId(z.id); // 新建后立即进入改名，操作顺畅
+    setAddName(`分区 ${draft.length + 1}`);
+    setAddModal("zone");
+  };
+  // 分组新建（在当前选中分区下，弹窗输入名称）/ 删除
+  const addGroup = () => {
+    if (!activeZone) return;
+    setAddName(`分组 ${activeZone.groups.length + 1}`);
+    setAddModal("group");
+  };
+  const confirmAdd = () => {
+    const name = addName.trim();
+    if (!addModal || !name) return;
+    if (addModal === "zone") {
+      const z: NavZone = { id: genId(), name, groups: [{ id: genId(), name, apps: [] }] };
+      setDraft((prev) => [...prev, z]);
+      setSelectedZoneId(z.id);
+    } else {
+      const g = { id: genId(), name, apps: [] };
+      setDraft((prev) => prev.map((z2) => (z2.id === selectedZoneId ? { ...z2, groups: [...z2.groups, g] } : z2)));
+    }
+    setAddModal(null);
   };
   const removeZone = (id: string) => {
     const zone = draft.find((z) => z.id === id);
@@ -352,13 +375,6 @@ export function NavGroupSettingsModal({
     if (editingZoneId === id) setEditingZoneId(null);
   };
 
-  // 分组新建 / 删除（在当前选中分区下）
-  const addGroup = () => {
-    if (!activeZone) return;
-    const g = { id: genId(), name: `分组 ${(activeZone.groups.length + 1)}`, apps: [] };
-    setDraft((prev) => prev.map((z) => (z.id === selectedZoneId ? { ...z, groups: [...z.groups, g] } : z)));
-    setEditingGroupId(g.id); // 新建后立即进入改名
-  };
   const removeGroup = (groupId: string) => {
     if (!activeZone) return;
     // v1.52.9：分区下至少保留一个分组，最后一组不允许删除
@@ -856,6 +872,61 @@ export function NavGroupSettingsModal({
             保存
           </button>
         </div>
+        {/* v1.55.1：内层新建弹窗（分区 / 分组共用）——防误关：遮罩不挂 onClick，仅 X/取消/确定/Esc 关闭；Enter 提交 */}
+        {addModal && (
+          <div className="fixed inset-0 z-[1010] flex items-center justify-center bg-black/40 p-4">
+            <div className="bg-white rounded-2xl shadow-2xl w-full max-w-xs overflow-hidden" onClick={(e) => e.stopPropagation()}>
+              <div className="flex items-center gap-2 px-4 py-3 border-b border-slate-100">
+                <h4 className="text-sm font-semibold text-slate-800">
+                  {addModal === "zone" ? "新建分区" : "新建分组"}
+                </h4>
+                {addModal === "group" && activeZone && (
+                  <span className="text-[11px] text-slate-400 truncate">· {activeZone.name}</span>
+                )}
+                <div className="flex-1" />
+                <button
+                  type="button"
+                  onClick={() => setAddModal(null)}
+                  className="p-1 text-slate-400 hover:text-slate-600"
+                  title="关闭"
+                >
+                  <X size={16} />
+                </button>
+              </div>
+              <div className="p-4 space-y-3">
+                <input
+                  autoFocus
+                  value={addName}
+                  onChange={(e) => setAddName(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === "Enter") confirmAdd(); }}
+                  maxLength={40}
+                  placeholder={addModal === "zone" ? "输入分区名称" : "输入分组名称"}
+                  className="w-full px-3 py-2 text-sm text-slate-700 border border-slate-200 rounded-lg focus:outline-none focus:border-rose-300"
+                />
+                {addModal === "zone" && (
+                  <p className="text-[11px] text-slate-400">创建后自动带一个与分区同名的默认分组</p>
+                )}
+                <div className="flex items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setAddModal(null)}
+                    className="px-3 py-1.5 text-sm text-slate-600 border border-slate-200 rounded-lg hover:bg-slate-50"
+                  >
+                    取消
+                  </button>
+                  <button
+                    type="button"
+                    onClick={confirmAdd}
+                    disabled={!addName.trim()}
+                    className="px-3 py-1.5 text-sm text-white bg-rose-500 rounded-lg hover:bg-rose-600 disabled:opacity-40 disabled:cursor-not-allowed"
+                  >
+                    确定
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

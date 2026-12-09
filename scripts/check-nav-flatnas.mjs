@@ -103,6 +103,20 @@ ok("NavGroupSettingsModal 组级背景三件套（URL/模糊/遮罩/清除）",
   /value=\{editGroup\.bgMask \?\? 0\}/.test(groupModalSrc) &&
   groupModalSrc.includes("清除组级背景"));
 
+// ============ v1.55.1 新建分区/分组输入弹窗 ============
+ok("NavGroupSettingsModal 新建分区/分组改为两个输入弹窗（addModal 状态 + confirmAdd）",
+  /addModal, setAddModal\] = useState<null \| "zone" \| "group">/.test(groupModalSrc) &&
+  groupModalSrc.includes("const confirmAdd") &&
+  groupModalSrc.includes("新建分区") && groupModalSrc.includes("新建分组"));
+ok("NavGroupSettingsModal 内层新建弹窗走 useEscapeClose 栈顶（priority=1，打开才入栈）",
+  /useEscapeClose\(\(\) => setAddModal\(null\), 1, addModal !== null\)/.test(groupModalSrc));
+ok("NavGroupSettingsModal 内层弹窗防误关：遮罩不挂 onClick 关闭 + Enter 提交 + 空名禁确定",
+  /if \(e\.key === "Enter"\) confirmAdd\(\)/.test(groupModalSrc) &&
+  /disabled=\{!addName\.trim\(\)\}/.test(groupModalSrc));
+ok("新建分区弹窗保留自动同名默认分组（v1.52.9 不变量）",
+  groupModalSrc.includes("setAddName(`分区 ${draft.length + 1}`);") &&
+  groupModalSrc.includes("groups: [{ id: genId(), name, apps: [] }]"));
+
 // ============ ② 负向自检 ============
 console.log("\n== ② 负向自检（进程级注入 → 重跑本门禁应 exit 1） ==");
 const SELF = fileURLToPath(import.meta.url);
@@ -119,6 +133,11 @@ const NEGATIVES = [
       "const hideTitle = !editMode && group.autoHideTitle === true;",
       "const hideTitle = group.autoHideTitle === true;",
     ),
+  },
+  {
+    name: "注入内层新建弹窗空名可提交回归（确定按钮禁用失效）",
+    file: "src/components/NavGroupSettingsModal.tsx",
+    inject: (s) => s.replace("disabled={!addName.trim()}", "disabled={false}"),
   },
 ];
 
