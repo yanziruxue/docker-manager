@@ -100,7 +100,19 @@ import { startUpdateScheduler, getSchedulerStatus, runSchedulerCheckNow, checkEn
 import { addPushClient, removePushClient } from "./push.js";
 import { readDaemonConfigInfo, writeDaemonConfig, writeDaemonConfigText, restartDockerService, refreshPrivileges } from "./daemon-config.js";
 import { CURRENT_VERSION, getInstallDir, checkForUpdate, performUpdate, performUpdateFromUpload, getUpdateState, getUpdateDir, markUpdateError, saveUploadPackage, getPendingUpload, getPendingUploadPath, schedulePendingExpiry, discardPendingUpload, cancelPendingExpiry, cancelUpdate } from "./updater.js";
-import { COMPOSE_DIR, configPath, ICON_LIB_DIR } from "./paths.js";
+import { COMPOSE_DIR, configPath, ICON_LIB_DIR, WALLPAPER_DIR_DEFAULT } from "./paths.js";
+import {
+  dedupeWallpaperFile,
+  listWallpaperEntries,
+  resolveWallpaperDir,
+  resolveWallpaperFile,
+  wallpaperContentType,
+  wallpaperExtFromContentType,
+  wallpaperFilename,
+  writeWallpaperFile,
+  WALLPAPER_FILE_RE,
+  WALLPAPER_MAX_BYTES,
+} from "./wallpapers.js";
 import {
   getTelemetryStatus,
   reportOnce,
@@ -1316,13 +1328,16 @@ app.get("/api/stack-icons/:name/:file", (req, res) => {
   res.send(readFileSync(p));
 });
 
-// ============ 自定义图标库目录（v1.50.32 引入；v1.53.1 起固定为 <data>/图标，不再自由绑定） ============
+// ============ 自定义图标库目录（v1.50.32 引入；v1.53.1 固定 <data>/图标；v1.53.18 恢复可绑定） ============
 
 /**
- * 当前图标库目录：v1.53.1 起固定为 ICON_LIB_DIR（<data>/图标，启动即建、白名单内天然可写）。
+ * 当前图标库目录（v1.53.18）：settings.json → modal.iconDir 绑定优先（绝对路径），
+ * 空/非法回落 ICON_LIB_DIR（<data>/图标，启动即建、白名单内天然可写）——默认行为与 v1.53.1 一致。
  * 仍走 resolveCustomIconDir 校验（realpath + 可读探测），失败时 error 非空由各路由降级处理。
  */
 function boundCustomIconDir() {
+  const raw = String(getSettings()?.modal?.iconDir ?? "").trim();
+  if (raw) return resolveCustomIconDir(raw);
   return resolveCustomIconDir(ICON_LIB_DIR);
 }
 
@@ -2294,6 +2309,113 @@ app.get("/api/nav-assets/:file", (req, res) => {
   res.setHeader("Content-Type", ICON_EXT_CT[path.extname(file).toLowerCase()] || "image/png");
   res.setHeader("Cache-Control", "no-cache");
   res.send(readFileSync(p));
+});
+
+// ============ 导航页壁纸库（v1.53.18，绑定目录即播放列表） ============
+
+/** 当前壁纸目录：nav-page-settings.wallpaperDir 绑定优先，空回落 <data>/壁纸 默认 */
+function boundWallpaperDir() {
+  const raw = getNavPageSettings().wallpaperDir;
+  return resolveWallpaperDir(raw, WALLPAPER_DIR_DEFAULT);
+}
+
+/** 列出壁纸库：目录/绑定错误 + 条目清单（按修改时间倒序 = 顺序轮播序） */
+app.get("/api/nav-wallpapers", (_req, res) => {
+  const { dir, error } = boundWallpaperDir();
+  let entries: ReturnType<typeof listWallpaperEntries> = [];
+  if (dir) {
+    try {
+      entries = listWallpaperEntries(dir);
+    } catch (e: any) {
+      res.json({ success: true, data: { dir, defaultDir: WALLPAPER_DIR_DEFAULT, error: `读取壁纸目录失败：${e?.message || "无权限"}`, entries: [] } });
+      return;
+    }
+  }
+  res.json({ success: true, data: { dir, defaultDir: WALLPAPER_DIR_DEFAULT, error, entries } });
+});
+
+/** 上传壁纸（本地图片，raw body + X-Filename 头，与 nav-assets 同模式）→ 保存进绑定目录 */
+app.post(
+  "/api/nav-wallpapers/upload",
+  express.raw({ type: "image/*", limit: WALLPAPER_MAX_BYTES }),
+  (req, res) => {
+    try {
+      const body = req.body as Buffer;
+      if (!Buffer.isBuffer(body) || !body.length) {
+        res.status(400).json({ success: false, error: "请选择图片文件（jpg/png/webp/gif/bmp/avif）" });
+        return;
+      }
+      if (body.length > WALLPAPER_MAX_BYTES) {
+        res.status(413).json({ success: false, error: "壁纸超过 20MB，请换一张更小的图片" });
+        return;
+      }
+      const { dir, error } = boundWallpaperDir();
+      if (!dir) {
+        res.status(400).json({ success: false, error: error || "没有绑定壁纸目录" });
+        return;
+      }
+      const ct = String(req.get("Content-Type") || "").split(";")[0].trim().toLowerCase();
+      const ext = wallpaperExtFromContentType(ct);
+      if (!ext) {
+        res.status(400).json({ success: false, error: `不支持的图片类型：${ct || "未知"}` });
+        return;
+      }
+      const rawName = req.get("X-Filename") ? decodeURIComponent(req.get("X-Filename") as string) : "";
+      const file = dedupeWallpaperFile(dir, wallpaperFilename(rawName, ext));
+      const r = writeWallpaperFile(dir, file, body);
+      res.json({ success: true, data: r });
+    } catch (err: any) {
+      res.status(400).json({ success: false, error: err?.message || "壁纸上传失败" });
+    }
+  },
+);
+
+/** 局部错误中间件：body-parser 超限(413)等统一转 JSON（禁止 Express 默认 HTML 错误页） */
+app.use("/api/nav-wallpapers/upload", (err: any, _req: any, res: any, _next: any) => {
+  const tooLarge = err?.status === 413 || err?.type === "entity.too.large";
+  res.status(tooLarge ? 413 : 400).json({
+    success: false,
+    error: tooLarge ? "壁纸过大，请上传 ≤20MB 的图片" : `壁纸上传失败：${err?.message || "请求体无效"}`,
+  });
+});
+
+/** 删除单张壁纸（绑定目录内 + 白名单 + 防穿越），文件级二次确认由前端负责 */
+app.delete("/api/nav-wallpapers/:file", (req, res) => {
+  const { dir, error } = boundWallpaperDir();
+  if (!dir) {
+    res.status(400).json({ success: false, error: error || "没有绑定壁纸目录" });
+    return;
+  }
+  const r = resolveWallpaperFile(dir, req.params.file);
+  if (r.error) {
+    res.status(400).json({ success: false, error: r.error });
+    return;
+  }
+  try {
+    unlinkSync(r.file);
+    res.json({ success: true, data: { file: path.basename(r.file) } });
+  } catch (e: any) {
+    const code = String(e?.code || "");
+    const msg = code === "EACCES" || code === "EPERM" ? "服务运行账号对该文件没有删除权限" : `删除失败：${e?.message || code || "未知错误"}`;
+    res.status(400).json({ success: false, error: msg });
+  }
+});
+
+/** 提供壁纸静态文件（防穿越：单段文件名 + 扩展名白名单 + realpath 越界校验） */
+app.get("/api/nav-wallpapers/:file", (req, res) => {
+  const { dir } = boundWallpaperDir();
+  if (!dir) {
+    res.status(404).send("Not found");
+    return;
+  }
+  const r = resolveWallpaperFile(dir, req.params.file);
+  if (r.error) {
+    res.status(404).send("Not found");
+    return;
+  }
+  res.setHeader("Content-Type", wallpaperContentType(path.extname(r.file).toLowerCase()) || "application/octet-stream");
+  res.setHeader("Cache-Control", "no-cache");
+  res.send(readFileSync(r.file));
 });
 
 // ============ 导航页专属图标库（v1.52.4，与 Docker 图标库独立） ============

@@ -18,6 +18,19 @@
 
 ---
 
+## v1.53.18 — 2026-12-09（**main 分支 · 已构建**）
+
+### 新增：壁纸文件夹本地轮播（照搬 Infinity 新标签页 / FlatNas，选定项）
+
+- **背景模式**：导航页「页面设置」新增 背景模式（单图 / 壁纸轮播）。轮播 = 绑定目录内全部合格图片（**目录即播放列表**），按修改时间倒序顺序播放，可切随机（避免与当前重复）；间隔档位 1/5/10/30 分钟；切换前 `Image()` 预加载防闪烁，双图层 opacity 交叉淡入（1s），模糊滑杆对轮播同样生效；列表空回落单图/渐变，旧数据（无 bgMode）零影响。
+- **设置中心 → 图像管理**（新分区，「页面设置」之后）：壁纸库（缩略图网格 + 多选批量上传 + 删除二次确认 + 目录绑定）与图标库（只读网格展示 + 目录绑定）。
+- **双目录可绑定数据目录**：壁纸目录默认 `<data>/壁纸`（启动即建、EROFS 默认安全），可绑定任意绝对路径（存 nav-page-settings.wallpaperDir）；图标目录恢复可绑定（v1.53.1 曾固定）——settings.json `modal.iconDir` 非空生效、空回落 `<data>/图标`，默认行为不变。
+- **服务端**：新增 `server/wallpapers.ts`（净化/去重/防穿越/可写探测收口）+ 4 个路由（`GET /api/nav-wallpapers` 列表、`POST /api/nav-wallpapers/upload` raw body 20MB、`DELETE /api/nav-wallpapers/:file`、`GET /api/nav-wallpapers/:file` 取图，独立 JSON 错误兜底）。
+- **门禁**：新增 `check-wallpapers.mjs`（**42 PASS**：纯函数真实执行 + ② 源码锚点 + 2 类负向注入检出）；`check-custom-icons` 适配 v1.53.18 绑定语义（104 PASS）；`check-backup-naming` 侧栏分区清单 12→13；`check-nav` 279 ok（轮播间隔 UI 遵守「弹窗无下拉框、全平铺」铁律）。`test:gates` **28 组**全绿。
+- **提交**：推 Gitea main（按惯例不建 tag、不发 Release）。
+
+---
+
 ## v1.53.17 — 2026-12-08（**main 分支 · 已构建**）
 
 ### 新增：容器右键菜单「打开 WebUI」

@@ -23,11 +23,15 @@ export const CONFIG_DIR = resolveDir(process.env.CONFIG_DIR, CONFIG_DIR_DEFAULT)
 export const COMPOSE_DIR = path.join(DATA_DIR, "dockercompose");
 
 /**
- * 自定义图标库目录（v1.53.1）：固定为 <data>/图标，不再由设置中心自由绑定。
+ * 自定义图标库目录（v1.53.1）：默认为 <data>/图标。
  * data 目录本就在 systemd ProtectSystem 白名单（ReadWritePaths= 安装目录）内，天然可写，
- * 彻底规避用户自选路径（如 /vol1/1000/photos/图标）触发的 EROFS 只读沙箱问题。
+ * 规避用户自选路径（如 /vol1/1000/photos/图标）触发的 EROFS 只读沙箱问题。
+ * v1.53.18：恢复可绑定（settings.json → modal.iconDir，空 = 此默认），默认行为不变。
  */
 export const ICON_LIB_DIR = path.join(DATA_DIR, "图标");
+
+/** 导航页壁纸默认目录（v1.53.18）：<data>/壁纸；可经 nav-page-settings.wallpaperDir 绑定自定义绝对路径 */
+export const WALLPAPER_DIR_DEFAULT = path.join(DATA_DIR, "壁纸");
 
 /** 解析数据文件路径（<data>/...） */
 export function dataPath(filename: string): string {
@@ -44,8 +48,8 @@ export function logPath(filename: string): string {
   return path.join(LOG_DIR, filename);
 }
 
-// 确保目录存在（幂等）；ICON_LIB_DIR 同样启动即建，保证下载/上传/扫描始终可用
-for (const dir of [DATA_DIR, LOG_DIR, CONFIG_DIR, COMPOSE_DIR, ICON_LIB_DIR]) {
+// 确保目录存在（幂等）；ICON_LIB_DIR / WALLPAPER_DIR_DEFAULT 同样启动即建，保证上传/扫描始终可用
+for (const dir of [DATA_DIR, LOG_DIR, CONFIG_DIR, COMPOSE_DIR, ICON_LIB_DIR, WALLPAPER_DIR_DEFAULT]) {
   fs.mkdirSync(dir, { recursive: true });
 }
 

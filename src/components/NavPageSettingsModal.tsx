@@ -1,11 +1,12 @@
 /**
  * 导航页「页面设置」弹窗（v1.51.8）：作用于整页外观与环境，与分组卡片设置（v1.51.7）解耦。
- * 四个分区：背景图片（URL + 本地上传 + 预览 + 模糊）/ 环境天气效果 / 内外网默认模式 / 白昼模式。
+ * 五个分区：背景图片（URL + 本地上传 + 预览 + 模糊）/ 壁纸轮播（v1.53.18）/
+ * 环境天气效果 / 内外网默认模式 / 白昼模式。
  * 保存经 onSave 整体落盘（服务端 normalizeNavPageSettings 兜底校验）。
  */
 import { useRef, useState } from "react";
 import { X } from "lucide-react";
-import type { NavPageSettings, NavWeather, NavTheme, NavNetworkMode } from "../types";
+import type { NavPageSettings, NavWeather, NavTheme, NavNetworkMode, NavBgMode } from "../types";
 import { uploadNavAssetApi } from "../api";
 import { useEscapeClose } from "../hooks/useEscapeClose";
 
@@ -33,6 +34,20 @@ const THEME_OPTIONS: { value: NavTheme; label: string }[] = [
   { value: "auto", label: "跟随系统" },
   { value: "light", label: "白昼" },
   { value: "dark", label: "夜间" },
+];
+
+/** 背景模式（v1.53.18）：single=单图；rotate=壁纸轮播（绑定目录即播放列表） */
+const BGMODE_OPTIONS: { value: NavBgMode; label: string }[] = [
+  { value: "single", label: "单图" },
+  { value: "rotate", label: "壁纸轮播" },
+];
+
+/** 轮播间隔档位（秒） */
+const ROTATE_SEC_OPTIONS = [
+  { value: 60, label: "1 分钟" },
+  { value: 300, label: "5 分钟" },
+  { value: 600, label: "10 分钟" },
+  { value: 1800, label: "30 分钟" },
 ];
 
 function Segmented<T extends string>({
@@ -79,6 +94,9 @@ export function NavPageSettingsModal({
   const [draft, setDraft] = useState<NavPageSettings>({
     bgImage: initial.bgImage || "",
     bgBlur: initial.bgBlur ?? 0,
+    bgMode: initial.bgMode || "single",
+    bgRotateSec: initial.bgRotateSec ?? 300,
+    bgRotateRandom: initial.bgRotateRandom ?? false,
     weather: initial.weather || "none",
     theme: initial.theme || "auto",
     navNetworkMode: initial.navNetworkMode || "auto",
@@ -177,6 +195,53 @@ export function NavPageSettingsModal({
                   <span className="text-[11px] text-slate-500 w-12 text-right">{draft.bgBlur ?? 0}px</span>
                 </div>
               </div>
+            )}
+          </section>
+
+          {/* v1.53.18 壁纸轮播：绑定目录即播放列表，列表在设置中心 → 图像管理维护 */}
+          <section className="rounded-xl border border-slate-100 bg-slate-50/60 p-3 space-y-2">
+            <p className="text-xs font-medium text-slate-600">背景模式</p>
+            <Segmented
+              value={draft.bgMode || "single"}
+              options={BGMODE_OPTIONS}
+              onChange={(v) => patch({ bgMode: v })}
+            />
+            {(draft.bgMode || "single") === "rotate" ? (
+              <div className="space-y-2">
+                <div className="flex items-center gap-2">
+                  <span className="text-[12px] text-slate-500 w-14 flex-shrink-0">间隔</span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {ROTATE_SEC_OPTIONS.map((o) => (
+                      <button
+                        key={o.value}
+                        type="button"
+                        onClick={() => patch({ bgRotateSec: o.value })}
+                        className={`px-2.5 py-1 text-[12px] rounded-md border ${
+                          (draft.bgRotateSec ?? 300) === o.value
+                            ? "bg-rose-50 text-rose-600 border-rose-300"
+                            : "bg-white text-slate-500 border-slate-200 hover:bg-slate-50"
+                        }`}
+                      >
+                        {o.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={draft.bgRotateRandom ?? false}
+                    onChange={(e) => patch({ bgRotateRandom: e.target.checked })}
+                    className="accent-rose-500"
+                  />
+                  <span className="text-[12px] text-slate-500">随机播放（不勾选 = 按修改时间顺序）</span>
+                </label>
+                <p className="text-[11px] text-slate-400 leading-relaxed">
+                  播放列表 = 壁纸目录内全部图片（新图优先）；上传 / 删除 / 绑定目录在 设置中心 → 图像管理。模糊滑杆对轮播同样生效。
+                </p>
+              </div>
+            ) : (
+              <p className="text-[11px] text-slate-400">单图模式：使用上方背景图片；切换「壁纸轮播」后按目录内图片自动轮播。</p>
             )}
           </section>
 

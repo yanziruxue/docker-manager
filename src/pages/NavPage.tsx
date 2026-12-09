@@ -12,13 +12,14 @@
  * v1.52.19：分区标签未选中态透明度 30%（hover 回升）、选中态放大 1.2 倍；
  *          卡片右键上下文菜单：①用另一种网络模式打开（内网⇄外网）②编辑 ③删除。
  */
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import { Compass, Globe, House, Pencil, Plus, Settings, SlidersHorizontal, Trash2 } from "lucide-react";
 import { NavBoard, useNavIconMap } from "../components/NavBoard";
 import { NavAppModal } from "../components/NavAppModal";
 import { NavGroupSettingsModal } from "../components/NavGroupSettingsModal";
 import { NavPageSettingsModal } from "../components/NavPageSettingsModal";
 import { WeatherEffect } from "../components/WeatherEffect";
+import { listNavWallpapersApi } from "../api";
 import type { Container, NavAppItem, NavGroup, NavZone, NavPageSettings, NavNetworkMode, NavTheme } from "../types";
 import type { WebuiZone } from "../webui-url";
 
@@ -241,11 +242,66 @@ export function NavPage({ navZones, onSaveNavZones, containers, navPageSettings,
   const resolvedTheme: NavTheme =
     (settings.theme || "auto") === "auto" ? (systemDark ? "dark" : "light") : settings.theme!;
 
-  // 背景层：有背景图用图（含模糊），否则回落渐变（按白昼模式分亮/暗）
-  const hasBg = !!settings.bgImage;
+  // ===== v1.53.18 壁纸轮播：绑定目录即播放列表（列表/上传/删除在设置中心 → 图像管理） =====
+  const rotateMode = settings.bgMode === "rotate";
+  const [wpUrls, setWpUrls] = useState<string[]>([]);
+  useEffect(() => {
+    if (!rotateMode) { setWpUrls([]); return; }
+    let alive = true;
+    listNavWallpapersApi()
+      .then((r) => { if (alive) setWpUrls((r.entries || []).map((e) => e.url)); })
+      .catch(() => { /* 列表失败回落单图/渐变 */ });
+    return () => { alive = false; };
+  }, [rotateMode]);
+
+  // 轮播索引：随机（避免与当前重复）/ 按修改时间顺序循环
+  const [wpIndex, setWpIndex] = useState(0);
+  useEffect(() => {
+    if (!rotateMode || wpUrls.length === 0) return;
+    const intervalMs = (settings.bgRotateSec && settings.bgRotateSec >= 10 ? settings.bgRotateSec : 300) * 1000;
+    const t = setInterval(() => {
+      if (wpUrls.length <= 1) return;
+      if (settings.bgRotateRandom) {
+        setWpIndex((prev) => {
+          let n = prev;
+          while (n === prev) n = Math.floor(Math.random() * wpUrls.length);
+          return n;
+        });
+      } else {
+        setWpIndex((prev) => (prev + 1) % wpUrls.length);
+      }
+    }, intervalMs);
+    return () => clearInterval(t);
+  }, [rotateMode, wpUrls, settings.bgRotateRandom, settings.bgRotateSec]);
+
+  // 切换前 Image() 预加载（decode 完成后才上屏，防闪烁）
+  const currentWp = rotateMode && wpUrls.length ? wpUrls[wpIndex % wpUrls.length] : "";
+  const [wpLoadedUrl, setWpLoadedUrl] = useState("");
+  useEffect(() => {
+    if (!currentWp) { setWpLoadedUrl(""); return; }
+    const img = new Image();
+    img.onload = () => setWpLoadedUrl(currentWp);
+    img.src = currentWp;
+    return () => { img.onload = null; };
+  }, [currentWp]);
+
+  // 双图层交叉淡入：新图加载完成后切到备图层并翻转 front（背景图 transition-opacity 1s）
+  const [wpFront, setWpFront] = useState<"a" | "b">("a");
+  const [wpLayers, setWpLayers] = useState<{ a: string; b: string }>({ a: "", b: "" });
+  const wpShownRef = useRef("");
+  useEffect(() => {
+    if (!wpLoadedUrl || wpLoadedUrl === wpShownRef.current) return;
+    wpShownRef.current = wpLoadedUrl;
+    const next = wpFront === "a" ? "b" : "a";
+    setWpLayers((s) => ({ ...s, [next]: wpLoadedUrl }));
+    setWpFront(next);
+  }, [wpLoadedUrl, wpFront]);
+
+  // 背景层：轮播模式用双图层；单图模式有背景图用图（含模糊），否则回落渐变（按白昼模式分亮/暗）
+  const hasBg = rotateMode ? !!wpLayers[wpFront] : !!settings.bgImage;
   const bgLayerStyle: React.CSSProperties = hasBg
     ? {
-        backgroundImage: `url("${settings.bgImage}")`,
+        backgroundImage: `url("${rotateMode ? wpLayers[wpFront] : settings.bgImage}")`,
         backgroundSize: "cover",
         backgroundPosition: "center",
         filter: (settings.bgBlur ?? 0) > 0 ? `blur(${settings.bgBlur}px)` : undefined,
@@ -259,8 +315,26 @@ export function NavPage({ navZones, onSaveNavZones, containers, navPageSettings,
 
   return (
     <div className={`relative isolate min-h-full ${fallbackBg} p-6 overflow-hidden`}>
-      {/* 背景图层（置于内容之下，模糊仅作用于背景图） */}
-      {hasBg && <div className="absolute inset-[-24px] -z-20" style={bgLayerStyle} aria-hidden="true" />}
+      {/* 背景图层（置于内容之下，模糊仅作用于背景图；轮播双图层交叉淡入） */}
+      {rotateMode && (
+        <>
+          {wpLayers.a && (
+            <div
+              className="absolute inset-[-24px] -z-20 transition-opacity duration-1000"
+              style={{ ...bgLayerStyle, backgroundImage: `url("${wpLayers.a}")`, opacity: wpFront === "a" ? 1 : 0 }}
+              aria-hidden="true"
+            />
+          )}
+          {wpLayers.b && (
+            <div
+              className="absolute inset-[-24px] -z-20 transition-opacity duration-1000"
+              style={{ ...bgLayerStyle, backgroundImage: `url("${wpLayers.b}")`, opacity: wpFront === "b" ? 1 : 0 }}
+              aria-hidden="true"
+            />
+          )}
+        </>
+      )}
+      {!rotateMode && hasBg && <div className="absolute inset-[-24px] -z-20" style={bgLayerStyle} aria-hidden="true" />}
       {/* 环境天气效果（纯前端 canvas，置于内容之下、背景之上） */}
       <WeatherEffect weather={settings.weather || "none"} />
 

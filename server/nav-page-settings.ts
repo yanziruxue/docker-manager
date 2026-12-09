@@ -18,6 +18,8 @@ const NAV_PAGE_SETTINGS_FILE = configPath("nav-page-settings.json");
 const WEATHERS = new Set(["none", "rain", "snow", "sakura", "leaves"]);
 const THEMES = new Set(["auto", "light", "dark"]);
 const NETMODES = new Set(["auto", "lan", "wan"]);
+/** 背景模式（v1.53.18）：single=单图（bgImage）；rotate=壁纸轮播（绑定目录即播放列表） */
+const BGMODES = new Set(["single", "rotate"]);
 
 /** 数值钳制：非有限数或越界回落默认 */
 function num(x: unknown, min: number, max: number, dflt: number): number {
@@ -40,6 +42,17 @@ function normalizeNavPageSettings(v: any): Record<string, unknown> {
   if (WEATHERS.has(o.weather)) out.weather = o.weather;
   if (THEMES.has(o.theme)) out.theme = o.theme;
   if (NETMODES.has(o.navNetworkMode)) out.navNetworkMode = o.navNetworkMode;
+  // ===== v1.53.18 壁纸轮播 =====
+  // 背景模式：非法值不落键（前端回落 single），保证旧数据零影响
+  if (BGMODES.has(o.bgMode)) out.bgMode = o.bgMode;
+  // 轮播间隔秒：钳制 10~86400，默认 300
+  const rotateSec = num(o.bgRotateSec, 10, 86400, 300);
+  if (rotateSec !== 300) out.bgRotateSec = rotateSec;
+  // 随机轮播：仅显式 true 开启（默认顺序）
+  if (o.bgRotateRandom === true) out.bgRotateRandom = true;
+  // 壁纸目录绑定：绝对路径原始串（校验在使用时进行，原样落盘便于回显编辑）；空 = 默认 <data>/壁纸
+  const wpDir = typeof o.wallpaperDir === "string" ? o.wallpaperDir.trim().slice(0, 500) : "";
+  if (wpDir) out.wallpaperDir = wpDir;
   return out;
 }
 

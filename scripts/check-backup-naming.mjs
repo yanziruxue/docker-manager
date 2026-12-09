@@ -170,7 +170,7 @@ ok("sections 数组可定位", sectionsBlock.length > 0);
 
 const actualOrder = [...sectionsBlock.matchAll(/key:\s*"([a-z]+)",\s*label:\s*"([^"]+)"/g)].map((m) => m[2]);
 // 用户指定顺序：用户 → 列显隐 → 引擎配置 → 标签管理 → 编辑堆栈（v1.44.0 由「Compose 管理」改名）→ 页面设置
-//            → 镜像更新 → 备份管理 → 通知 → 日志 → 硬件信息 → 系统更新
+//            → 图像管理（v1.53.18）→ 镜像更新 → 备份管理 → 通知 → 日志 → 硬件信息 → 系统更新
 const EXPECTED_ORDER = [
   "用户",
   "列显隐",
@@ -178,6 +178,7 @@ const EXPECTED_ORDER = [
   "标签管理",
   "编辑堆栈",
   "页面设置",
+  "图像管理",
   "镜像更新",
   "备份管理",
   "通知",
@@ -186,11 +187,11 @@ const EXPECTED_ORDER = [
   "系统更新",
 ];
 check("侧栏分区顺序与用户指定一致", actualOrder, EXPECTED_ORDER);
-check("分区数量未变（12 个）", actualOrder.length, EXPECTED_ORDER.length);
+check("分区数量未变（13 个）", actualOrder.length, EXPECTED_ORDER.length);
 
 // key 不得因排序而丢失/改名 —— 各分区 JSX 条件与数据加载都按 key 取
 const actualKeys = [...sectionsBlock.matchAll(/key:\s*"([a-z]+)"/g)].map((m) => m[1]);
-check("12 个 key 齐全且无重复", [...new Set(actualKeys)].length, 12);
+check("13 个 key 齐全且无重复", [...new Set(actualKeys)].length, 13);
 const EXPECTED_KEYS = [
   "user",
   "colvis",
@@ -198,6 +199,7 @@ const EXPECTED_KEYS = [
   "tags",
   "compose",
   "modal",
+  "images",
   "scheduler",
   "backup",
   "notifications",

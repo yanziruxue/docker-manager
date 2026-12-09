@@ -157,11 +157,9 @@ ok("App 装配层调用 iconNameCandidates", appSrc.includes("iconNameCandidates
 ok("App 装配层调用 pickCustomIcon", appSrc.includes("pickCustomIcon(customIconMap, candidates)"));
 ok("v1.53.1 保存设置不再触发数据重拉（图标库目录已固定）", !appSrc.includes("图标库目录保存后立即重拉数据"));
 const settingsSrc = read("src/pages/Settings.tsx");
-// v1.53.1：图标库目录固定 <data>/图标，设置卡片与检测链路整体移除（零残留断言）
-ok("v1.53.1 设置页「图标库目录」卡片零残留", !settingsSrc.includes('title="图标库目录"') &&
-  !settingsSrc.includes('update("modal", "iconDir"') &&
-  !settingsSrc.includes("checkCustomIconDirApi(") &&
-  !settingsSrc.includes("目录可读但不可写"));
+// v1.53.18：图标库目录恢复可绑定（设置中心 → 图像管理；modal.iconDir 非空生效，空回落 <data>/图标）
+ok("v1.53.18 设置页图像管理含图标目录绑定（update modal.iconDir）", settingsSrc.includes('update("modal", "iconDir"'));
+ok("v1.53.18 图标目录绑定为保存按钮显式保存（不沿用旧检测链路）", !settingsSrc.includes("checkCustomIconDirApi("));
 const stacksSrc = read("src/pages/Stacks.tsx");
 ok("新增图标输入自动匹配组件", fs.existsSync("src/components/IconAutoComplete.tsx"));
 const iconAutoSrc = read("src/components/IconAutoComplete.tsx");
@@ -185,14 +183,14 @@ ok("v1.53.0 EROFS 指引常量与两处文案接线和引导", ciSrc.includes("c
   ciSrc.includes("systemctl edit dockermanagementyanzi") &&
   ciSrc.includes("ReadWritePaths=-") &&
   ciSrc.includes("${EROFS_HINT}"));
-// v1.53.1：图标库目录固定 <data>/图标（ICON_LIB_DIR），不再自由绑定
+// v1.53.18：图标库目录恢复可绑定（绑定优先、空回落 <data>/图标 默认——EROFS 默认安全不变）
 const pathsSrc = read("server/paths.ts");
 ok("v1.53.1 paths.ts 导出 ICON_LIB_DIR = <data>/图标 并启动即建",
   pathsSrc.includes('export const ICON_LIB_DIR = path.join(DATA_DIR, "图标")') &&
   pathsSrc.includes("COMPOSE_DIR, ICON_LIB_DIR"));
-ok("v1.53.1 服务端 boundCustomIconDir 固定走 ICON_LIB_DIR",
-  indexSrc.includes("return resolveCustomIconDir(ICON_LIB_DIR);") &&
-  indexSrc.includes("ICON_LIB_DIR") && indexSrc.includes('from "./paths.js"'));
+ok("v1.53.18 服务端 boundCustomIconDir：iconDir 绑定优先、空回落 ICON_LIB_DIR",
+  indexSrc.includes("if (raw) return resolveCustomIconDir(raw);") &&
+  indexSrc.includes("return resolveCustomIconDir(ICON_LIB_DIR);"));
 ok("v1.53.1 下载弹窗不再有「前往设置」跳转（onGoToSettings 零残留）",
   !read("src/components/NavIconDownloadModal.tsx").includes("onGoToSettings") &&
   !appSrc.includes("goToIconDirSettings") &&

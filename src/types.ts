@@ -987,11 +987,22 @@ export type NavNetworkMode = "auto" | "lan" | "wan";
 /** 环境天气效果（v1.51.8，参照 FlatNas）：不依赖外部天气 API，纯前端 canvas 粒子 */
 export type NavWeather = "none" | "rain" | "snow" | "sakura" | "leaves";
 
+/** 背景模式（v1.53.18）：single=单图（bgImage，默认）；rotate=壁纸轮播（绑定目录即播放列表） */
+export type NavBgMode = "single" | "rotate";
+
 export interface NavPageSettings {
-  /** 背景图片：URL（http(s)/data:/api/）或留空=无（回落默认渐变） */
+  /** 背景图片：URL（http(s)/data:/api/）或留空=无（回落默认渐变）；bgMode=single 时生效 */
   bgImage?: string;
   /** 背景模糊 px（0=不模糊）；仅当 bgImage 存在时生效 */
   bgBlur?: number;
+  /** 背景模式（v1.53.18）：缺省 = single（旧数据零影响） */
+  bgMode?: NavBgMode;
+  /** 轮播间隔秒（v1.53.18，10~86400，默认 300）；仅 bgMode=rotate 时生效 */
+  bgRotateSec?: number;
+  /** 随机轮播（v1.53.18，默认 false 顺序播放）；仅 bgMode=rotate 时生效 */
+  bgRotateRandom?: boolean;
+  /** 壁纸目录绑定（v1.53.18，运行服务机器上的绝对路径；空 = 默认 <data>/壁纸） */
+  wallpaperDir?: string;
   /** 环境天气效果 */
   weather?: NavWeather;
   /** 白昼模式 */

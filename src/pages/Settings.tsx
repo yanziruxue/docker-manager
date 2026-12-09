@@ -52,6 +52,7 @@ import {
   FileText,
   Eye,
   Smartphone,
+  Image as ImageIcon,
 } from "lucide-react";
 import type { SystemSettings, DockerEngine, UpdateInfo, UpdateState, ResourceTag, ComposeTemplate, AppInfo, LogListResult, LogTailResult, NetInterfaceOption, NotifyRuntimeStatus, PageKey } from "../types";
 // 值导入（不是 type）：密钥「清除」哨兵值
@@ -155,6 +156,13 @@ import {
   fetchNetInterfacesApi,
   testNotifyApi,
   fetchNotifyStatusApi,
+  listCustomIconsApi,
+  listNavWallpapersApi,
+  uploadWallpaperApi,
+  removeWallpaperApi,
+  fetchNavPageSettings,
+  saveNavPageSettingsApi,
+  type WallpaperEntry,
 } from "../api";
 import { copyText, selectNodeText } from "../lib/clipboard";
 
@@ -2187,6 +2195,7 @@ export function Settings({ settings, activeEngineId, engines, onActiveEngineChan
     { key: "tags", label: "标签管理", icon: <TagsIcon size={16} /> },
     { key: "compose", label: "编辑堆栈", icon: <FileCode2 size={16} /> },
     { key: "modal", label: "页面设置", icon: <Timer size={16} /> },
+    { key: "images", label: "图像管理", icon: <ImageIcon size={16} /> },
     { key: "scheduler", label: "镜像更新", icon: <Clock size={16} /> },
     { key: "backup", label: "备份管理", icon: <Package size={16} /> },
     { key: "notifications", label: "通知", icon: <Bell size={16} /> },
@@ -2211,7 +2220,124 @@ export function Settings({ settings, activeEngineId, engines, onActiveEngineChan
     setTags(tags.map((t) => (t.id === id ? { ...t, ...patch } : t)));
   const removeTag = (id: string) => setTags(tags.filter((t) => t.id !== id));
 
-  // v1.53.1：图标库目录已固定为服务端 <data>/图标（ICON_LIB_DIR），设置卡片与检测逻辑整体移除
+  // ============ 图像管理（v1.53.18：壁纸库 + 图标库 双列表与目录绑定） ============
+  /** 壁纸条目（按修改时间倒序 = 顺序轮播序） */
+  const [wpEntries, setWpEntries] = useState<WallpaperEntry[]>([]);
+  /** 壁纸目录输入框草稿（保存到 nav-page-settings.wallpaperDir；空 = 默认 <data>/壁纸） */
+  const [wpDirDraft, setWpDirDraft] = useState("");
+  const [wpBoundDir, setWpBoundDir] = useState("");
+  const [wpDefaultDir, setWpDefaultDir] = useState("");
+  const [wpError, setWpError] = useState("");
+  const [wpBusy, setWpBusy] = useState(false);
+  /** 图标库条目（复用 /api/custom-icons 清单） */
+  const [iconEntries, setIconEntries] = useState<Array<{ name: string; url: string }>>([]);
+  /** 图标目录输入框草稿（update("modal","iconDir") 落 settings.json；空 = 默认 <data>/图标） */
+  const [iconDirDraft, setIconDirDraft] = useState("");
+  const [iconBoundDir, setIconBoundDir] = useState("");
+  const [iconError, setIconError] = useState("");
+  const [iconWarn, setIconWarn] = useState("");
+  const [imagesBusy, setImagesBusy] = useState(false);
+  /** 待删除壁纸（二次确认弹窗） */
+  const [confirmDelWp, setConfirmDelWp] = useState<{ name: string } | null>(null);
+  const [imagesLoadError, setImagesLoadError] = useState("");
+  /** 批量上传壁纸的隐藏 file input（multiple） */
+  const wpFileRef = useRef<HTMLInputElement>(null);
+
+  /** 拉取壁纸库 + 图标库清单（目录绑定保存后重拉） */
+  const loadImagesData = useCallback(async () => {
+    setImagesBusy(true);
+    setImagesLoadError("");
+    try {
+      const [wp, icons] = await Promise.all([
+        listNavWallpapersApi().catch((e: any) => null),
+        listCustomIconsApi().catch((e: any) => null),
+      ]);
+      if (wp) {
+        setWpEntries(wp.entries || []);
+        setWpBoundDir(wp.dir || "");
+        setWpDefaultDir(wp.defaultDir || "");
+        setWpError(wp.error || "");
+        if (!wp.error) setWpDirDraft(wp.dir || "");
+      } else {
+        setImagesLoadError("壁纸库加载失败");
+      }
+      if (icons) {
+        setIconEntries((icons.entries || []).map((e) => ({ name: e.name, url: e.url })));
+        setIconBoundDir(icons.dir || "");
+        setIconError(icons.error || "");
+        setIconWarn(icons.warn || "");
+      } else {
+        setImagesLoadError((prev) => (prev ? prev : "图标库加载失败"));
+      }
+    } finally {
+      setImagesBusy(false);
+    }
+  }, []);
+
+  // 进入「图像管理」分区时加载；图标目录草稿同步当前 settings 值
+  useEffect(() => {
+    if (activeSection !== "images") return;
+    setIconDirDraft(String(data.modal?.iconDir ?? ""));
+    void loadImagesData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeSection, loadImagesData]);
+
+  /** 保存壁纸目录绑定：写 nav-page-settings.wallpaperDir（独立通道，不借道 settings.json） */
+  const saveWallpaperDir = async () => {
+    setWpBusy(true);
+    try {
+      const cur = await fetchNavPageSettings();
+      await saveNavPageSettingsApi({ ...cur, wallpaperDir: wpDirDraft.trim() });
+      await loadImagesData();
+    } catch (e: any) {
+      setWpError(e?.message || "保存壁纸目录失败");
+    } finally {
+      setWpBusy(false);
+    }
+  };
+
+  /** 保存图标目录绑定：写 settings.json → modal.iconDir（走统一 handleSave 流程） */
+  const saveIconDir = async () => {
+    update("modal", "iconDir", iconDirDraft.trim());
+    // update 的 setData 是异步批处理，handleSave 读的是 data 快照——直接传最新值保存
+    const next = { ...data, modal: { ...data.modal, iconDir: iconDirDraft.trim() } };
+    if (onSaveSettings) await onSaveSettings(next as any);
+    await loadImagesData();
+  };
+
+  /** 批量上传壁纸（逐张顺序传，服务端重名自动加序号） */
+  const uploadWallpapers = async (files: FileList | null) => {
+    if (!files || !files.length) return;
+    setWpBusy(true);
+    setWpError("");
+    try {
+      for (const f of Array.from(files)) {
+        if (f.size > 20 * 1024 * 1024) {
+          setWpError(`「${f.name}」超过 20MB，已跳过`);
+          continue;
+        }
+        await uploadWallpaperApi(f, f.name);
+      }
+      await loadImagesData();
+    } catch (e: any) {
+      setWpError(e?.message || "壁纸上传失败");
+    } finally {
+      setWpBusy(false);
+    }
+  };
+
+  const deleteWallpaper = async (name: string) => {
+    setWpBusy(true);
+    try {
+      await removeWallpaperApi(name);
+      await loadImagesData();
+    } catch (e: any) {
+      setWpError(e?.message || "删除壁纸失败");
+    } finally {
+      setWpBusy(false);
+      setConfirmDelWp(null);
+    }
+  };
 
   const update = (section: string, field: string, value: any) => {
     // section 只会取 docker / notifications 等对象段；defaultsVersion 等标量段不参与
@@ -4398,6 +4524,140 @@ docker-compose version</code>
           </div>
         )}
 
+        {/* v1.53.18 图像管理：壁纸库 + 图标库 双列表与目录绑定 */}
+        {activeSection === "images" && (
+          <div className="max-w-4xl space-y-5">
+            <div>
+              <h2 className="text-lg font-semibold text-slate-800 mb-1">图像管理</h2>
+              <p className="text-sm text-slate-500">管理导航页壁纸库（轮播播放列表）与图标库；两个目录均可绑定服务端数据目录（绝对路径，留空 = 默认在数据目录下）</p>
+            </div>
+
+            {/* ===== 壁纸库 ===== */}
+            <Card title="壁纸库（导航页轮播播放列表）" icon={<ImageIcon size={16} />}>
+              <FormField
+                label="壁纸目录（绑定服务端数据目录）"
+                hint="运行本服务机器上的绝对路径（Linux 以 / 开头，Windows 以盘符开头）；留空 = 默认 <data>/壁纸。绑定即播放列表：目录内全部合格图片按修改时间倒序轮播。"
+              >
+                <div className="flex items-center gap-2">
+                  <input
+                    className="flex-1 px-3 py-2 text-sm font-mono border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400"
+                    placeholder={wpDefaultDir ? `留空 = 默认 ${wpDefaultDir}` : "留空 = 默认 <data>/壁纸"}
+                    value={wpDirDraft}
+                    onChange={(e) => setWpDirDraft(e.target.value)}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => void saveWallpaperDir()}
+                    disabled={wpBusy}
+                    className="px-3 py-2 text-xs text-white bg-blue-500 rounded-lg hover:bg-blue-600 disabled:opacity-40 flex-shrink-0"
+                  >
+                    保存目录
+                  </button>
+                </div>
+              </FormField>
+              {wpError && <p className="text-xs text-red-500 mt-1">{wpError}</p>}
+              {wpBoundDir && !wpError && <p className="text-[11px] text-slate-400">当前目录：{wpBoundDir}</p>}
+
+              <div className="flex items-center gap-2 mt-3">
+                <button
+                  type="button"
+                  onClick={() => wpFileRef.current?.click()}
+                  disabled={wpBusy || !wpBoundDir}
+                  className="px-3 py-1.5 text-xs text-white bg-rose-500 rounded-lg hover:bg-rose-600 disabled:opacity-40"
+                >
+                  {wpBusy ? "处理中…" : "上传壁纸"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void loadImagesData()}
+                  disabled={imagesBusy}
+                  className="px-3 py-1.5 text-xs text-slate-500 border border-slate-200 rounded-lg hover:bg-slate-50 disabled:opacity-40"
+                >
+                  刷新
+                </button>
+                <span className="text-xs text-slate-400">共 {wpEntries.length} 张 · 支持 jpg/png/webp/gif/bmp/avif，单张 ≤20MB，支持多选</span>
+                <input
+                  ref={wpFileRef}
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp,image/gif,image/bmp,image/avif"
+                  multiple
+                  className="hidden"
+                  onChange={(e) => { void uploadWallpapers(e.target.files); if (wpFileRef.current) wpFileRef.current.value = ""; }}
+                />
+              </div>
+
+              {wpEntries.length === 0 ? (
+                <p className="text-sm text-slate-400 mt-3">壁纸目录为空——上传图片后可在导航页「页面设置」开启「壁纸轮播」。</p>
+              ) : (
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 mt-3">
+                  {wpEntries.map((w) => (
+                    <div key={w.name} className="relative group rounded-lg border border-slate-200 overflow-hidden">
+                      <img src={w.url} alt={w.name} loading="lazy" className="w-full h-24 object-cover" />
+                      <div className="px-2 py-1.5 bg-white">
+                        <p className="text-[11px] text-slate-600 truncate" title={w.name}>{w.name}</p>
+                        <p className="text-[10px] text-slate-400 tabular-nums">
+                          {(w.sizeBytes / 1024 / 1024).toFixed(2)} MB · {new Date(w.mtimeMs).toLocaleString("zh-CN", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" })}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDelWp({ name: w.name })}
+                        title="删除壁纸"
+                        className="absolute top-1.5 right-1.5 p-1.5 rounded-md bg-white/90 text-slate-400 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity"
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </Card>
+
+            {/* ===== 图标库 ===== */}
+            <Card title="图标库（导航卡片 / 堆栈图标自动匹配）" icon={<ImageIcon size={16} />}>
+              <FormField
+                label="图标库目录（绑定服务端数据目录）"
+                hint="运行本服务机器上的绝对路径；留空 = 默认 <data>/图标（EROFS 默认安全）。绑定后按名称（不含扩展名）自动匹配图标：同名多格式优先 png > jpg/jpeg > ico > 其他。"
+              >
+                <div className="flex items-center gap-2">
+                  <input
+                    className="flex-1 px-3 py-2 text-sm font-mono border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400"
+                    placeholder="留空 = 默认 <data>/图标"
+                    value={iconDirDraft}
+                    onChange={(e) => setIconDirDraft(e.target.value)}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => void saveIconDir()}
+                    disabled={imagesBusy}
+                    className="px-3 py-2 text-xs text-white bg-blue-500 rounded-lg hover:bg-blue-600 disabled:opacity-40 flex-shrink-0"
+                  >
+                    保存目录
+                  </button>
+                </div>
+              </FormField>
+              {iconError && <p className="text-xs text-red-500 mt-1">{iconError}</p>}
+              {iconWarn && <p className="text-xs text-amber-500 mt-1">{iconWarn}</p>}
+              {iconBoundDir && !iconError && <p className="text-[11px] text-slate-400">当前目录：{iconBoundDir}</p>}
+              {iconEntries.length === 0 ? (
+                <p className="text-sm text-slate-400 mt-3">图标库为空——可在导航卡片 / 堆栈 LABELS 的图标弹窗上传或从链接下载。</p>
+              ) : (
+                <>
+                  <p className="text-xs text-slate-400 mt-3">共 {iconEntries.length} 个图标（只读展示；上传/下载经导航卡片与堆栈图标弹窗入口）</p>
+                  <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 gap-2 mt-2 max-h-72 overflow-y-auto">
+                    {iconEntries.map((e) => (
+                      <div key={e.url} className="flex flex-col items-center gap-1 rounded-lg border border-slate-100 bg-white p-1.5" title={e.name}>
+                        <img src={e.url} alt={e.name} loading="lazy" className="w-9 h-9 object-contain" />
+                        <span className="text-[10px] text-slate-500 truncate w-full text-center">{e.name}</span>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              )}
+            </Card>
+          </div>
+        )}
+
         {activeSection === "tags" && (
           <div className="max-w-2xl space-y-5">
             <div>
@@ -4551,6 +4811,19 @@ docker-compose version</code>
           confirmText="丢弃并重新读取"
           cancelText="取消"
           danger
+        />
+
+        {/* v1.53.18 删除壁纸二次确认：文件不可恢复 */}
+        <ConfirmDialog
+          open={!!confirmDelWp}
+          onClose={() => setConfirmDelWp(null)}
+          onConfirm={() => { if (confirmDelWp) void deleteWallpaper(confirmDelWp.name); }}
+          title="删除壁纸"
+          message={`确定删除壁纸「${confirmDelWp?.name ?? ""}」吗？文件将从服务器删除，不可恢复；轮播播放列表会即时更新。`}
+          confirmText="删除"
+          cancelText="取消"
+          danger
+          loading={wpBusy}
         />
 
         {/* 无权限写入时的修复建议 */}

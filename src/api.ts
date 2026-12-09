@@ -1364,6 +1364,51 @@ export async function uploadNavAssetApi(blob: Blob, filename: string): Promise<{
   return json.data as { url: string };
 }
 
+// ============ 导航页壁纸库（v1.53.18，绑定目录即播放列表） ============
+
+/** 壁纸条目（与 server/wallpapers.ts 的 WallpaperEntry 对齐） */
+export interface WallpaperEntry {
+  name: string;
+  url: string;
+  sizeBytes: number;
+  mtimeMs: number;
+}
+
+/** 列出壁纸库（绑定目录全部合格图片，按修改时间倒序） */
+export function listNavWallpapersApi(): Promise<{
+  dir: string;
+  defaultDir: string;
+  error: string;
+  entries: WallpaperEntry[];
+}> {
+  return request<{ dir: string; defaultDir: string; error: string; entries: WallpaperEntry[] }>("/nav-wallpapers", { method: "GET" });
+}
+
+/** 上传单张壁纸（原始二进制 + X-Filename 头，与 nav-assets 同模式） */
+export async function uploadWallpaperApi(blob: Blob, filename: string): Promise<{ url: string; file: string }> {
+  const res = await fetch(`${BASE}/nav-wallpapers/upload`, {
+    method: "POST",
+    headers: {
+      "X-Filename": encodeURIComponent(filename || `wallpaper-${Date.now()}.png`),
+      "Content-Type": blob.type || "image/png",
+    },
+    credentials: "include",
+    body: blob,
+  });
+  const json = await res.json().catch(() => ({
+    success: false,
+    error: `壁纸上传失败（HTTP ${res.status}，服务端未返回 JSON）`,
+  }));
+  if (!res.ok || !json.success) throw new ApiError(json.error || "壁纸上传失败");
+  if (res.status === 401) notifyUnauthorized("/nav-wallpapers");
+  return json.data as { url: string; file: string };
+}
+
+/** 删除单张壁纸（前端二次确认后调用） */
+export function removeWallpaperApi(name: string): Promise<{ file: string }> {
+  return request<{ file: string }>(`/nav-wallpapers/${encodeURIComponent(name)}`, { method: "DELETE" });
+}
+
 /** 检测服务器上可用的 Compose 命令 */
 export function detectComposeModes(): Promise<{ plugin: boolean; standalone: boolean }> {
   return request<{ plugin: boolean; standalone: boolean }>("/compose-modes");
