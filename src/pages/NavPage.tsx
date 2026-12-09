@@ -476,14 +476,30 @@ export function NavPage({ navZones, onSaveNavZones, containers, navPageSettings,
     ? "bg-gradient-to-br from-slate-900 via-slate-800 to-slate-700"
     : "bg-gradient-to-br from-rose-200 via-fuchsia-200 to-indigo-300";
   const solidBg = typeof settings.solidBgColor === "string" && /^#[0-9a-fA-F]{3,6}$/.test(settings.solidBgColor) ? settings.solidBgColor : "";
+  // v1.60.0 批次 C（照搬 FlatNas Empire / 双端壁纸）
+  const empireMode = settings.empireMode === true;
+  const empirePattern = "data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23d4af37' fill-opacity='0.1'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E";
+  const mobileBg = typeof settings.mobileBgImage === "string" ? settings.mobileBgImage : "";
+  const mobileBgBlur = settings.mobileBgBlur ?? 0;
 
   const navNetworkMode: NavNetworkMode = settings.navNetworkMode || "auto";
 
   return (
     <div
-      className={`relative isolate min-h-full pt-6 pr-6 pb-6 pl-[68px] overflow-hidden ${hasBg ? "" : solidBg ? "" : resolvedTheme === "dark" ? fallbackBg : ""}`}
-      style={{ background: hasBg ? undefined : solidBg ? solidBg : resolvedTheme === "dark" ? undefined : flatnasGradient }}
+      className={`relative isolate min-h-full pt-6 pr-6 pb-6 pl-[68px] overflow-hidden ${empireMode ? "empire-theme" : ""} ${!empireMode && !hasBg && !solidBg && resolvedTheme === "dark" ? fallbackBg : ""}`}
+      style={{ background: empireMode ? "radial-gradient(circle at 50% 50%, #2a2a2a, #000000)" : hasBg ? undefined : solidBg ? solidBg : resolvedTheme === "dark" ? undefined : flatnasGradient }}
     >
+      {/* v1.60.0 Empire 主题样式（照搬 GridPanel .empire-theme）：金色文字 / 黑金卡片 / 金描边内辉光 */}
+      {empireMode && (
+        <style>{`
+.empire-theme { color: #ffd700; }
+.empire-theme .text-slate-800, .empire-theme .text-slate-700, .empire-theme .text-slate-600, .empire-theme .text-slate-500 { color: #ffd700 !important; }
+.empire-theme .nav-card { background-color: #000 !important; border: 1px solid rgba(255,215,0,0.6) !important; box-shadow: inset 0 0 20px rgba(0,0,0,0.8), 0 0 10px rgba(255,215,0,0.2) !important; background-image: url("${empirePattern}"), radial-gradient(circle at 50% 50%, #2a2a2a, #000000) !important; }
+.empire-theme .nav-card .text-slate-400 { color: rgba(255,215,0,0.7) !important; }
+`}</style>
+      )}
+      {/* v1.60.0 Empire 金色十字纹理覆盖层 */}
+      {empireMode && <div className="absolute inset-0 z-0 pointer-events-none" style={{ backgroundImage: `url("${empirePattern}")`, opacity: 0.3 }} aria-hidden="true" />}
       {/* v1.57.0 侧边栏：默认收起为左侧图标栏，悬停/Ctrl+B 展开 */}
       {sidebarEnabled && (
         <NavSidebar
@@ -503,21 +519,29 @@ export function NavPage({ navZones, onSaveNavZones, containers, navPageSettings,
         <>
           {wpLayers.a && (
             <div
-              className="absolute inset-[-24px] -z-20 transition-opacity duration-1000"
+              className={`absolute inset-[-24px] -z-20 transition-opacity duration-1000 ${mobileBg ? "hidden md:block" : ""}`}
               style={{ ...bgLayerStyle, backgroundImage: `url("${wpLayers.a}")`, opacity: wpFront === "a" ? 1 : 0 }}
               aria-hidden="true"
             />
           )}
           {wpLayers.b && (
             <div
-              className="absolute inset-[-24px] -z-20 transition-opacity duration-1000"
+              className={`absolute inset-[-24px] -z-20 transition-opacity duration-1000 ${mobileBg ? "hidden md:block" : ""}`}
               style={{ ...bgLayerStyle, backgroundImage: `url("${wpLayers.b}")`, opacity: wpFront === "b" ? 1 : 0 }}
               aria-hidden="true"
             />
           )}
         </>
       )}
-      {!rotateMode && hasBg && <div className="absolute inset-[-24px] -z-20" style={bgLayerStyle} aria-hidden="true" />}
+      {!rotateMode && hasBg && <div className={`absolute inset-[-24px] -z-20 ${mobileBg ? "hidden md:block" : ""}`} style={bgLayerStyle} aria-hidden="true" />}
+      {/* v1.60.0 移动端壁纸层（FlatNas 双端独立）：md 以下显示，独立模糊 */}
+      {mobileBg && (
+        <div
+          className="absolute inset-[-24px] -z-20 md:hidden bg-cover bg-center"
+          style={{ backgroundImage: `url("${mobileBg}")`, filter: mobileBgBlur > 0 ? `blur(${mobileBgBlur}px)` : undefined }}
+          aria-hidden="true"
+        />
+      )}
       {/* v1.56.0 白昼模式背景遮罩（FlatNas）：按时间段调整浓度，白天 6:00–18:00 / 夜间 18:00–6:00 */}
       {maskPct > 0 && <div className="absolute inset-0 -z-10 bg-black pointer-events-none" style={{ opacity: maskPct / 100 }} aria-hidden="true" />}
       {/* 环境天气效果（纯前端 canvas，置于内容之下、背景之上）；v1.56.0 天气联动：手动选择优先，未选时按天气源返回雨/雪自动启用 */}

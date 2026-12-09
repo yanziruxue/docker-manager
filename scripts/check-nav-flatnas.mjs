@@ -250,6 +250,25 @@ ok("小部件统一 FlatNas 暗色半透明卡（bg-black/35 + border-white/10�
   (widgetsSrc.match(/bg-black\/35 backdrop-blur border border-white\/10/g) || []).length >= 5 &&
   widgetsSrc.includes("待完成"));
 
+// ============ v1.60.0 批次 C：Empire 帝国主题 / 移动端壁纸 ============
+ok("types + server 批次 C 白名单（empireMode / mobileBgImage / mobileBgBlur）",
+  typesSrc.includes("empireMode?: boolean") && typesSrc.includes("mobileBgImage?: string") &&
+  typesSrc.includes("mobileBgBlur?: number") &&
+  pageSettingsServerSrc.includes("if (o.empireMode === true)") &&
+  /mobileBgImage === "string" \? o\.mobileBgImage\.trim\(\)\.slice\(0, 2000\)/.test(pageSettingsServerSrc));
+ok("NavPage Empire 主题照搬 GridPanel（径向黑底 + 金十字纹理 + .nav-card 黑金描边 + #ffd700）",
+  navPageSrc.includes("radial-gradient(circle at 50% 50%, #2a2a2a, #000000)") &&
+  navPageSrc.includes("empire-theme") &&
+  navPageSrc.includes("%23d4af37") &&
+  navPageSrc.includes(".empire-theme .nav-card") &&
+  navPageSrc.includes("0 0 10px rgba(255,215,0,0.2)") &&
+  // 负向锚点：样式块内必须保留卡片黑底强制（防止注入式禁用静默通过）
+  navPageSrc.includes(".empire-theme .nav-card { background-color: #000 !important;"));
+ok("移动端壁纸双端独立（桌面层 hidden md:block + 移动层 md:hidden + 独立模糊）",
+  (navPageSrc.match(/mobileBg \? "hidden md:block" : ""/g) || []).length >= 2 &&
+  navPageSrc.includes("md:hidden bg-cover bg-center") &&
+  navPageSrc.includes("settings.mobileBgBlur ?? 0"));
+
 // ============ ② 负向自检 ============
 console.log("\n== ② 负向自检（进程级注入 → 重跑本门禁应 exit 1） ==");
 const SELF = fileURLToPath(import.meta.url);
@@ -306,6 +325,11 @@ const NEGATIVES = [
     file: "src/components/NavWidgets.tsx",
     inject: (s) => s.replace('function weatherTypeOf(text: string, hour: number): string {',
                              'function weatherTypeOf(text: string, hour: number): string { if (true) return "default";'),
+  },
+  {
+    name: "注入 Empire 卡片描边失效（黑金主题卡片无变化回归）",
+    file: "src/pages/NavPage.tsx",
+    inject: (s) => s.replace(".empire-theme .nav-card { background-color: #000 !important;", ".empire-theme .nav-card { /* disabled */"),
   },
 ];
 

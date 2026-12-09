@@ -220,7 +220,7 @@ function AppCard({
         onContextMenu={onContextMenu}
         onDragStart={(e) => { if (onCardDragStart) { e.stopPropagation(); onCardDragStart(app.id, groupForDnd || ""); } }}
         onDragEnd={() => onCardDragEnd?.()}
-        className={`group relative flex items-center gap-3 px-4 py-3 rounded-2xl overflow-hidden ${styleCls} ${hoverCls} ${editMode ? "ring-2 ring-blue-400/50 cursor-move" : ""} transition-all disabled:opacity-50 disabled:cursor-not-allowed flex-shrink-0`}
+        className={`nav-card group relative flex items-center gap-3 px-4 py-3 rounded-2xl overflow-hidden ${styleCls} ${hoverCls} ${editMode ? "ring-2 ring-blue-400/50 cursor-move" : ""} transition-all disabled:opacity-50 disabled:cursor-not-allowed flex-shrink-0`}
         style={{ width: cardSize + 56 }}
       >
       {/* v1.54.0 卡片自定义背景层（模糊 + 遮罩）；后续兄弟节点均 relative 置于其上 */}
@@ -259,7 +259,7 @@ function AppCard({
         onContextMenu={onContextMenu}
         onDragStart={(e) => { if (onCardDragStart) { e.stopPropagation(); onCardDragStart(app.id, groupForDnd || ""); } }}
         onDragEnd={() => onCardDragEnd?.()}
-        className={`group relative flex flex-col items-center p-3 rounded-2xl overflow-hidden ${styleCls} ${hoverCls} ${editMode ? "ring-2 ring-blue-400/50 cursor-move" : ""} transition-all disabled:opacity-50 disabled:cursor-not-allowed flex-shrink-0`}
+        className={`nav-card group relative flex flex-col items-center p-3 rounded-2xl overflow-hidden ${styleCls} ${hoverCls} ${editMode ? "ring-2 ring-blue-400/50 cursor-move" : ""} transition-all disabled:opacity-50 disabled:cursor-not-allowed flex-shrink-0`}
       style={{ width: cardSize, height: cardH }}
     >
       {/* v1.54.0 卡片自定义背景层（模糊 + 遮罩） */}

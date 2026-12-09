@@ -18,6 +18,16 @@
 
 ---
 
+## v1.60.0 — 2026-12-09（**main 分支 · 已构建**）
+
+**照搬 FlatNas 批次 C：Empire 帝国主题 + 移动端壁纸（基于真实源码移植）**
+
+- **Empire 帝国主题**（照搬 GridPanel .empire-theme）：页面设置外观 tab 新增开关——开启后整页径向黑底 `radial-gradient(circle at 50% 50%, #2a2a2a, #000000)` + 金色十字纹理覆盖层（d4af37 0.1 透明度 SVG 平铺，与 FlatNes empireBackgroundUrl 同一 data-URL）；卡片（.nav-card，两张 AppCard 根节点）黑底 + 金描边 + 内辉光外光晕 + 金十字纹理；gray 系文字强制 #ffd700。
+- **移动端壁纸双端独立**（照搬 mobileBackground/mobileBackgroundBlur）：外观 tab 新增移动端壁纸 URL + 独立模糊滑杆；配置后桌面壁纸层（含轮播双图层）md 以下隐藏、移动层 md:hidden 显示。
+- 服务端 normalizeNavPageSettings 同步 empireMode/mobileBgImage(2000 字)/mobileBgBlur 白名单。check-nav-flatnas **63 PASS**（批次 C 3 正向 + 1 负向：Empire 卡片描边禁用注入检出）；check-wallpapers 轮播回落断言适配移动分支；test:gates 30 组全绿、双 tsc 0 错。
+- 产物：二进制 SHA `a3131a54…8322`（130,813,120 B），zip/deb 内一致、ELF/锚点 1.60.0/前端 base64 嵌入全 PASS；zip 43,192,054 B、deb 42,906,778 B。
+
+
 ## v1.59.0 — 2026-12-09（**main 分支 · 已构建**）
 
 **照搬 FlatNas 批次 B：小组件样式对齐（基于 FlatNas/ 真实 widget 源码移植）**

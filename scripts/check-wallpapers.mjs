@@ -148,8 +148,8 @@ ok("NavPage 双图层交叉淡入（transition-opacity + front 翻转）",
   /wpFront === "a" \? "b" : "a"/.test(navSrc));
 ok("NavPage 轮播间隔随机避免与当前重复（随机模式）",
   /while \(n === prev\) n = Math\.floor\(Math\.random\(\) \* wpUrls\.length\);/.test(navSrc));
-ok("NavPage 轮播回落：列表空时单图/渐变逻辑不受影响",
-  /!rotateMode && hasBg && <div className="absolute inset-\[-24px\] -z-20" style=\{bgLayerStyle\}/.test(navSrc));
+ok("NavPage 轮播回落：列表空时单图/渐变逻辑不受影响（v1.60.0 起单图层含移动壁纸 md 分支）",
+  /!rotateMode && hasBg && <div className=\{`absolute inset-\[-24px\] -z-20 \$\{mobileBg \? "hidden md:block" : ""\}`\} style=\{bgLayerStyle\}/.test(navSrc));
 
 ok("NavPageSettingsModal 背景模式切换（单图/壁纸轮播）",
   modalSrc.includes("BGMODE_OPTIONS") && /patch\(\{ bgMode: v \}\)/.test(modalSrc));
