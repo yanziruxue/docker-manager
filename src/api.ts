@@ -1387,6 +1387,11 @@ export function getNavWeatherApi(): Promise<{
   return request<{ ok: boolean; provider: "qweather" | "xinzhi" | ""; temp?: number; text?: string; humidity?: number; updatedAt?: string; error?: string }>("/nav-weather", { method: "GET" });
 }
 
+/** 访客统计上报（v1.56.0，照搬 FlatNas 页脚访客统计）：导航页挂载调用一次 */
+export function recordNavVisitApi(): Promise<{ total: number; today: number }> {
+  return request<{ total: number; today: number }>("/nav-visit", { method: "POST" });
+}
+
 /** 列出壁纸库（绑定目录全部合格图片，按修改时间倒序） */
 export function listNavWallpapersApi(): Promise<{
   dir: string;

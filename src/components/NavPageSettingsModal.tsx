@@ -115,6 +115,13 @@ export function NavPageSettingsModal({
     weatherCfg: initial.weatherCfg,
     countdowns: initial.countdowns || [],
     gridEnabled: initial.gridEnabled ?? false,
+    pageView: initial.pageView || "one",
+    pagingDisabled: initial.pagingDisabled ?? false,
+    calculatorEnabled: initial.calculatorEnabled ?? false,
+    quoteEnabled: initial.quoteEnabled ?? false,
+    dayNightMask: initial.dayNightMask,
+    weatherAutoEffect: initial.weatherAutoEffect ?? false,
+    visitorStatsEnabled: initial.visitorStatsEnabled ?? false,
     weather: initial.weather || "none",
     theme: initial.theme || "auto",
     navNetworkMode: initial.navNetworkMode || "auto",
@@ -281,6 +288,99 @@ export function NavPageSettingsModal({
               <p className="text-[11px] text-slate-400">单图模式：使用上方背景图片；切换「壁纸轮播」后按目录内图片自动轮播。</p>
             )}
           </section>
+
+          {/* ===== v1.56.0 展现方式（照搬 FlatNas WEB 端布局）：一栏页 / 按组分页 + 禁止翻页 ===== */}
+          <section className="rounded-xl border border-slate-100 bg-slate-50/60 p-3 space-y-2">
+            <p className="text-xs font-medium text-slate-600">展现方式</p>
+            <Segmented
+              value={draft.pageView || "one"}
+              options={[
+                { value: "one" as const, label: "一栏页" },
+                { value: "paged" as const, label: "按组分页" },
+              ]}
+              onChange={(v) => patch({ pageView: v })}
+            />
+            {(draft.pageView || "one") === "paged" && (
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={draft.pagingDisabled ?? false}
+                  onChange={(e) => patch({ pagingDisabled: e.target.checked })}
+                  className="accent-rose-500"
+                />
+                <span className="text-[12px] text-slate-500">禁止翻页（锁定当前分组页，隐藏翻页控件与键盘 ←/→）</span>
+              </label>
+            )}
+            <p className="text-[11px] text-slate-400 leading-relaxed">
+              一栏页 = 现有布局，当前分区分组从上到下全部展示；按组分页 = 每个分组独占一页，底部翻页条 + 键盘 ←/→ 切换。
+            </p>
+          </section>
+
+          {/* ===== v1.56.0 白昼模式遮罩（FlatNas 语义）：按时间段自动调整背景遮罩浓度 ===== */}
+          <section className="rounded-xl border border-slate-100 bg-slate-50/60 p-3 space-y-2">
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-medium text-slate-600">白昼模式遮罩</p>
+              <label className="flex items-center gap-1.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={draft.dayNightMask?.enabled === true}
+                  onChange={(e) => patch({ dayNightMask: e.target.checked ? { enabled: true, day: draft.dayNightMask?.day ?? 25, night: draft.dayNightMask?.night ?? 55 } : { enabled: false, day: draft.dayNightMask?.day ?? 25, night: draft.dayNightMask?.night ?? 55 } })}
+                  className="accent-rose-500"
+                />
+                <span className="text-[12px] text-slate-500">启用</span>
+              </label>
+            </div>
+            {draft.dayNightMask?.enabled === true && (
+              <>
+                <div className="flex items-center gap-2">
+                  <span className="text-[12px] text-slate-500 w-20 flex-shrink-0">白天浓度</span>
+                  <input
+                    type="range"
+                    min={0}
+                    max={90}
+                    value={draft.dayNightMask.day ?? 25}
+                    onChange={(e) => patch({ dayNightMask: { enabled: true, day: Number(e.target.value), night: draft.dayNightMask?.night ?? 55 } })}
+                    className="flex-1 accent-rose-500"
+                  />
+                  <span className="text-[11px] text-slate-500 w-10 text-right">{draft.dayNightMask.day ?? 25}%</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="text-[12px] text-slate-500 w-20 flex-shrink-0">夜间浓度</span>
+                  <input
+                    type="range"
+                    min={0}
+                    max={90}
+                    value={draft.dayNightMask.night ?? 55}
+                    onChange={(e) => patch({ dayNightMask: { enabled: true, day: draft.dayNightMask?.day ?? 25, night: Number(e.target.value) } })}
+                    className="flex-1 accent-rose-500"
+                  />
+                  <span className="text-[11px] text-slate-500 w-10 text-right">{draft.dayNightMask.night ?? 55}%</span>
+                </div>
+              </>
+            )}
+            <p className="text-[11px] text-slate-400 leading-relaxed">
+              按时间段自动调整背景遮罩：白天 6:00–18:00 用「白天浓度」，夜间 18:00–6:00 用「夜间浓度」，每分钟自动校时。
+            </p>
+          </section>
+
+          {/* ===== v1.56.0 访客统计页脚（FlatNas） ===== */}
+          <section className="rounded-xl border border-slate-100 bg-slate-50/60 p-3">
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-medium text-slate-600">访客统计页脚</p>
+              <label className="flex items-center gap-1.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={draft.visitorStatsEnabled ?? false}
+                  onChange={(e) => patch({ visitorStatsEnabled: e.target.checked })}
+                  className="accent-rose-500"
+                />
+                <span className="text-[12px] text-slate-500">启用</span>
+              </label>
+            </div>
+            <p className="text-[11px] text-slate-400 leading-relaxed">
+              页面底部显示：总访问量 / 今日访问量（服务端计数，按本地日期滚动）与当前在线时长。
+            </p>
+          </section>
           </>)}
 
           {tab === "search" && (<>
@@ -400,6 +500,19 @@ export function NavPageSettingsModal({
             <p className="text-[11px] text-slate-400 leading-relaxed">
               Key 与位置都填写后导航页才显示天气卡片；请求由服务端代理转发（30 分钟缓存），Key 不会出现在浏览器端日志之外。
             </p>
+            {/* v1.56.0 天气联动环境效果（FlatNas「雨天自动雨效」）：需先配置天气源 */}
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={draft.weatherAutoEffect ?? false}
+                onChange={(e) => patch({ weatherAutoEffect: e.target.checked })}
+                className="accent-rose-500"
+              />
+              <span className="text-[12px] text-slate-500">天气联动雨/雪效果（天气源返回雨/雪时自动开启对应环境效果）</span>
+            </label>
+            <p className="text-[11px] text-slate-400 leading-relaxed">
+              「外观与背景 → 环境天气」手动选择的效果优先；此处联动仅在其为「无」时生效。
+            </p>
           </section>
 
           {/* ===== v1.54.0 倒计时/正计时部件（#11） ===== */}
@@ -462,6 +575,40 @@ export function NavPageSettingsModal({
               </button>
               <span className="text-[11px] text-slate-400">最多 12 项；倒计时显示 D-N，正计时显示第 N 天</span>
             </div>
+          </section>
+
+          {/* ===== v1.56.0 计算器部件（照搬 FlatNas） ===== */}
+          <section className="rounded-xl border border-slate-100 bg-slate-50/60 p-3">
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-medium text-slate-600">计算器部件</p>
+              <label className="flex items-center gap-1.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={draft.calculatorEnabled ?? false}
+                  onChange={(e) => patch({ calculatorEnabled: e.target.checked })}
+                  className="accent-rose-500"
+                />
+                <span className="text-[12px] text-slate-500">启用</span>
+              </label>
+            </div>
+            <p className="text-[11px] text-slate-400">小部件行内嵌计算器：加减乘除 + 百分比 / 取反 / 退格，纯本地计算。</p>
+          </section>
+
+          {/* ===== v1.56.0 每日一言部件（照搬 FlatNas，内置语录库按日期轮换） ===== */}
+          <section className="rounded-xl border border-slate-100 bg-slate-50/60 p-3">
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-medium text-slate-600">每日一言部件</p>
+              <label className="flex items-center gap-1.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={draft.quoteEnabled ?? false}
+                  onChange={(e) => patch({ quoteEnabled: e.target.checked })}
+                  className="accent-rose-500"
+                />
+                <span className="text-[12px] text-slate-500">启用</span>
+              </label>
+            </div>
+            <p className="text-[11px] text-slate-400">内置 40 条精选语录按日期轮换（同一天稳定显示同一条），不依赖外部接口。</p>
           </section>
           </>)}
 

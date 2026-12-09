@@ -18,9 +18,9 @@ import { NavBoard, useNavIconMap } from "../components/NavBoard";
 import { NavAppModal } from "../components/NavAppModal";
 import { NavGroupSettingsModal } from "../components/NavGroupSettingsModal";
 import { NavPageSettingsModal } from "../components/NavPageSettingsModal";
-import { NavClock, NavCountdowns, NavSearchBar, NavWeatherWidget } from "../components/NavWidgets";
+import { NavCalculator, NavClock, NavCountdowns, NavQuote, NavSearchBar, NavWeatherWidget } from "../components/NavWidgets";
 import { WeatherEffect } from "../components/WeatherEffect";
-import { listNavWallpapersApi } from "../api";
+import { getNavWeatherApi, listNavWallpapersApi, recordNavVisitApi } from "../api";
 import type { Container, NavAppGrid, NavAppItem, NavGroup, NavZone, NavPageSettings, NavNetworkMode, NavTheme } from "../types";
 import type { WebuiZone } from "../webui-url";
 
@@ -147,6 +147,98 @@ export function NavPage({ navZones, onSaveNavZones, containers, navPageSettings,
         }))
         .filter((s) => (s.group.apps || []).length > 0)
     : sectionsAll;
+
+  // ===== v1.56.0 按组分页（FlatNas WEB 端展现方式）：paged=每个分组一页；搜索过滤/编辑态回落全量 =====
+  const pagedMode = settings.pageView === "paged" && !queryLower && sections.length > 0;
+  const pagingDisabled = pagedMode && settings.pagingDisabled === true;
+  const [pageIndex, setPageIndex] = useState(0);
+  // 分区切换 / 视图切换 / 进出编辑态回第 1 页
+  useEffect(() => { setPageIndex(0); }, [navTab, isAll, editMode]);
+  const safePageIndex = pagedMode ? Math.min(pageIndex, sections.length - 1) : 0;
+  const shownSections = pagedMode ? [sections[safePageIndex]] : sections;
+  // 键盘 ←/→ 翻页（禁止翻页时不生效；输入框/文本域聚焦时忽略）
+  useEffect(() => {
+    if (!pagedMode || pagingDisabled) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (["INPUT", "TEXTAREA", "SELECT"].includes((e.target as HTMLElement)?.tagName)) return;
+      if (e.key === "ArrowLeft") setPageIndex((p) => Math.max(0, p - 1));
+      if (e.key === "ArrowRight") setPageIndex((p) => Math.min(sections.length - 1, p + 1));
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [pagedMode, pagingDisabled, sections.length]);
+
+  // ===== v1.56.0 白昼遮罩（FlatNas 语义）：白天 6:00–18:00 用 day 浓度，夜间 18:00–6:00 用 night 浓度，每分钟校时 =====
+  const dayNight = settings.dayNightMask;
+  const [maskHour, setMaskHour] = useState(() => new Date().getHours());
+  useEffect(() => {
+    if (dayNight?.enabled !== true) return;
+    const t = setInterval(() => setMaskHour(new Date().getHours()), 60000);
+    return () => clearInterval(t);
+  }, [dayNight?.enabled]);
+  const isDaytime = maskHour >= 6 && maskHour < 18;
+  const maskPct = dayNight?.enabled === true ? Math.min(90, Math.max(0, isDaytime ? (dayNight.day ?? 25) : (dayNight.night ?? 55))) : 0;
+
+  // ===== v1.56.0 天气联动环境效果：配置天气源且返回雨/雪时自动启用（手动 weather 优先） =====
+  const [autoWeather, setAutoWeather] = useState<"" | "rain" | "snow">("");
+  useEffect(() => {
+    if (settings.weatherAutoEffect !== true || !settings.weatherCfg) { setAutoWeather(""); return; }
+    let alive = true;
+    const load = () => getNavWeatherApi()
+      .then((w) => {
+        if (!alive) return;
+        const t = String(w.text || "");
+        setAutoWeather(t.includes("雨") ? "rain" : t.includes("雪") ? "snow" : "");
+      })
+      .catch(() => { if (alive) setAutoWeather(""); });
+    load();
+    const timer = setInterval(load, 30 * 60 * 1000);
+    return () => { alive = false; clearInterval(timer); };
+  }, [settings.weatherAutoEffect, settings.weatherCfg]);
+
+  // ===== v1.56.0 访客统计页脚：挂载上报一次（服务端计数） + 在线时长为页面停留时间 =====
+  const [visitStats, setVisitStats] = useState<{ total: number; today: number } | null>(null);
+  const [onlineSec, setOnlineSec] = useState(0);
+  const mountedAtRef = useRef(Date.now());
+  useEffect(() => {
+    if (settings.visitorStatsEnabled !== true) return;
+    recordNavVisitApi().then(setVisitStats).catch(() => { /* 统计失败静默，页脚显示占位 */ });
+    const t = setInterval(() => setOnlineSec(Math.floor((Date.now() - mountedAtRef.current) / 1000)), 10000);
+    return () => clearInterval(t);
+  }, [settings.visitorStatsEnabled]);
+  const fmtOnline = (sec: number): string => {
+    const h = Math.floor(sec / 3600);
+    const m = Math.floor((sec % 3600) / 60);
+    const s = sec % 60;
+    const p = (n: number) => String(n).padStart(2, "0");
+    return h > 0 ? `${h}:${p(m)}:${p(s)}` : `${m}:${p(s)}`;
+  };
+
+  // v1.56.0（FlatNas 首次启动自动填充的本地化映射）：完全空白时一键填充示例分区
+  const fillSampleZones = () => {
+    const gen = () => `n${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+    const app = (name: string, url: string, icon: string): NavAppItem => ({ id: gen(), name, url, icon, kind: "self" });
+    const sample: NavZone[] = [{
+      id: gen(),
+      name: "常用服务",
+      groups: [
+        {
+          id: gen(), name: "开发工具", apps: [
+            app("GitHub", "https://github.com", "github"),
+            app("Docker Hub", "https://hub.docker.com", "docker"),
+            app("Stack Overflow", "https://stackoverflow.com", ""),
+          ],
+        },
+        {
+          id: gen(), name: "影音娱乐", apps: [
+            app("哔哩哔哩", "https://www.bilibili.com", "bilibili"),
+            app("网易云音乐", "https://music.163.com", ""),
+          ],
+        },
+      ],
+    }];
+    onSaveNavZones(sample);
+  };
 
   // v1.51.11：项目 CRUD 直接对 zones 做不可变更新并落盘，不再经 NavEditor 中转
   const openAddApp = (groupId: string) => setAppModal({ open: true, initial: null, groupId });
@@ -392,8 +484,10 @@ export function NavPage({ navZones, onSaveNavZones, containers, navPageSettings,
         </>
       )}
       {!rotateMode && hasBg && <div className="absolute inset-[-24px] -z-20" style={bgLayerStyle} aria-hidden="true" />}
-      {/* 环境天气效果（纯前端 canvas，置于内容之下、背景之上） */}
-      <WeatherEffect weather={settings.weather || "none"} />
+      {/* v1.56.0 白昼模式背景遮罩（FlatNas）：按时间段调整浓度，白天 6:00–18:00 / 夜间 18:00–6:00 */}
+      {maskPct > 0 && <div className="absolute inset-0 -z-10 bg-black pointer-events-none" style={{ opacity: maskPct / 100 }} aria-hidden="true" />}
+      {/* 环境天气效果（纯前端 canvas，置于内容之下、背景之上）；v1.56.0 天气联动：手动选择优先，未选时按天气源返回雨/雪自动启用 */}
+      <WeatherEffect weather={settings.weather && settings.weather !== "none" ? settings.weather : autoWeather || "none"} />
 
       {/* 分区标签条 + 顶栏图标条（v1.52.1：编辑 | ＋添加项目 | ⚙分区/分组设置 | 页面设置） */}
       {/* v1.52.4：标签条下不再固定 mb-5，首个分组距分区的距离由分区级 zoneFirstGroupGap 控制 */}
@@ -488,14 +582,16 @@ export function NavPage({ navZones, onSaveNavZones, containers, navPageSettings,
         </div>
       </div>
 
-      {/* ===== v1.54.0 搜索栏 + 小部件行（时钟/天气/倒计时，开关见「页面设置」） ===== */}
+      {/* ===== v1.54.0 搜索栏 + 小部件行（时钟/天气/倒计时/计算器/每日一言，开关见「页面设置」） ===== */}
       {settings.searchBarEnabled && (
         <NavSearchBar engines={settings.searchEngines || []} onQuery={setNavQuery} editMode={editMode} />
       )}
-      {(settings.clockEnabled || settings.weatherCfg || (settings.countdowns || []).length > 0) && (
+      {(settings.clockEnabled || settings.weatherCfg || (settings.countdowns || []).length > 0 || settings.calculatorEnabled || settings.quoteEnabled) && (
         <div className="flex items-center gap-3 flex-wrap mb-2">
           {settings.clockEnabled && <NavClock />}
           {settings.weatherCfg && <NavWeatherWidget />}
+          {settings.calculatorEnabled && <NavCalculator />}
+          {settings.quoteEnabled && <NavQuote />}
           <NavCountdowns items={settings.countdowns || []} />
         </div>
       )}
@@ -521,7 +617,7 @@ export function NavPage({ navZones, onSaveNavZones, containers, navPageSettings,
               </button>
             </div>
           ) : (
-            sections.map(({ zone, group, firstInZone }) => (
+            shownSections.map(({ zone, group, firstInZone }) => (
               <NavBoard
                 key={group.id}
                 group={group}
@@ -549,13 +645,61 @@ export function NavPage({ navZones, onSaveNavZones, containers, navPageSettings,
         <div className="flex flex-col items-center justify-center py-20 rounded-2xl border border-white/40 bg-white/30 backdrop-blur-sm text-white">
           <Compass size={36} className="mb-3 opacity-90" />
           <p className="text-sm">还没有导航分区，点下方「新建分区」按钮开始</p>
-          <button
-            onClick={() => openGroupSettings()}
-            className="mt-4 px-4 py-2 text-sm text-white bg-rose-500 rounded-full hover:bg-rose-600 shadow-md transition-colors"
-          >
-            新建分区
-          </button>
+          <div className="flex items-center gap-2 mt-4">
+            <button
+              onClick={() => openGroupSettings()}
+              className="px-4 py-2 text-sm text-white bg-rose-500 rounded-full hover:bg-rose-600 shadow-md transition-colors"
+            >
+              新建分区
+            </button>
+            {/* v1.56.0：一键填充示例分区（FlatNas 首次启动自动填充的本地化映射） */}
+            <button
+              onClick={fillSampleZones}
+              className="px-4 py-2 text-sm text-slate-700 bg-white/85 rounded-full hover:bg-white shadow-md transition-colors"
+              title="填充一个示例分区（常用服务 + 开发工具/影音娱乐两组卡片），可随意改名与删除"
+            >
+              一键填充示例
+            </button>
+          </div>
         </div>
+      )}
+
+      {/* v1.56.0 按组分页翻页条（FlatNas WEB 端展现方式）：点圆点/箭头翻页、键盘 ←/→；pagingDisabled 时隐藏锁定当前页 */}
+      {pagedMode && !pagingDisabled && (
+        <div className="flex items-center justify-center gap-1.5 mt-6">
+          <button
+            onClick={() => setPageIndex((p) => Math.max(0, p - 1))}
+            disabled={safePageIndex === 0}
+            className="w-7 h-7 rounded-full bg-white/70 text-slate-600 flex items-center justify-center hover:bg-white disabled:opacity-30"
+            title="上一分组（←）"
+          >
+            ‹
+          </button>
+          {sections.map((s, i) => (
+            <button
+              key={s.group.id}
+              onClick={() => setPageIndex(i)}
+              className={`w-2 h-2 rounded-full transition-all ${i === safePageIndex ? "bg-white w-5" : "bg-white/40 hover:bg-white/70"}`}
+              title={`${s.zone.name} · ${s.group.name}`}
+            />
+          ))}
+          <button
+            onClick={() => setPageIndex((p) => Math.min(sections.length - 1, p + 1))}
+            disabled={safePageIndex >= sections.length - 1}
+            className="w-7 h-7 rounded-full bg-white/70 text-slate-600 flex items-center justify-center hover:bg-white disabled:opacity-30"
+            title="下一分组（→）"
+          >
+            ›
+          </button>
+          <span className="text-[12px] text-white/70 ml-1 tabular-nums">{safePageIndex + 1} / {sections.length}</span>
+        </div>
+      )}
+
+      {/* v1.56.0 访客统计页脚（FlatNas）：总/今日访问为服务端计数，在线时长为页面停留时间 */}
+      {settings.visitorStatsEnabled === true && (
+        <footer className="mt-10 pb-2 text-center text-[11px] text-white/70">
+          访问统计 · 总访问 {visitStats?.total ?? "—"} · 今日 {visitStats?.today ?? "—"} · 在线 {fmtOnline(onlineSec)}
+        </footer>
       )}
 
       {/* v1.52.19 卡片右键菜单：①另一种网络模式打开 ②编辑 ③删除

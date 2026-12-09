@@ -1068,6 +1068,20 @@ export interface NavPageSettings {
   countdowns?: NavCountdown[];
   /** 网格自由布局开关（v1.54.0，默认关 = 现有流式布局；开启后卡片按 grid 坐标排布、编辑态可拖拽吸附） */
   gridEnabled?: boolean;
+  /** v1.56.0 WEB 端展现方式：one=一栏页（默认，现有行为）；paged=按组分页（每个分组一页，翻页切换） */
+  pageView?: "one" | "paged";
+  /** v1.56.0 禁止翻页（仅 paged 模式生效：隐藏翻页控件与键盘翻页，锁定当前页） */
+  pagingDisabled?: boolean;
+  /** v1.56.0 计算器部件开关（默认关） */
+  calculatorEnabled?: boolean;
+  /** v1.56.0 每日一言部件开关（默认关；内置语录库按日期轮换，不依赖外部接口） */
+  quoteEnabled?: boolean;
+  /** v1.56.0 白昼模式背景遮罩（FlatNas 语义）：开启后按时间段调整遮罩浓度（白天 6:00–18:00 / 夜间 18:00–6:00） */
+  dayNightMask?: { enabled: boolean; day?: number; night?: number };
+  /** v1.56.0 天气联动环境效果：true 且天气服务返回雨/雪时自动显示对应效果（手动 weather 优先） */
+  weatherAutoEffect?: boolean;
+  /** v1.56.0 访客统计页脚开关（默认关；总访问/今日访问走服务端计数，在线时长为页面停留时间） */
+  visitorStatsEnabled?: boolean;
   /** 环境天气效果 */
   weather?: NavWeather;
   /** 白昼模式 */

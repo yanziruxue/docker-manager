@@ -34,6 +34,9 @@ const serverGroupsSrc = read("server/nav-groups.ts");
 const boardSrc = read("src/components/NavBoard.tsx");
 const pageModalSrc = read("src/components/NavPageSettingsModal.tsx");
 const groupModalSrc = read("src/components/NavGroupSettingsModal.tsx");
+const navPageSrc = read("src/pages/NavPage.tsx");
+const pageSettingsServerSrc = read("server/nav-page-settings.ts");
+const navStatsServerSrc = read("server/nav-stats.ts");
 
 // --- types ---
 ok("types.ts NavGroup 新增 titleColor/autoHideTitle/bgImage/bgBlur/bgMask",
@@ -117,6 +120,54 @@ ok("新建分区弹窗保留自动同名默认分组（v1.52.9 不变量）",
   groupModalSrc.includes("setAddName(`分区 ${draft.length + 1}`);") &&
   groupModalSrc.includes("groups: [{ id: genId(), name, apps: [] }]"));
 
+// ============ v1.56.0 批次一（FlatNas 低风险 6 项） ============
+ok("types.ts NavPageSettings 批次一 7 个新字段（pageView/pagingDisabled/计算器/一言/白昼遮罩/天气联动/访客统计）",
+  /pageView\?: "one" \| "paged";/.test(typesSrc) &&
+  typesSrc.includes("pagingDisabled?: boolean") &&
+  typesSrc.includes("calculatorEnabled?: boolean") &&
+  typesSrc.includes("quoteEnabled?: boolean") &&
+  /dayNightMask\?: \{ enabled: boolean; day\?: number; night\?: number \}/.test(typesSrc) &&
+  typesSrc.includes("weatherAutoEffect?: boolean") &&
+  typesSrc.includes("visitorStatsEnabled?: boolean"));
+ok("server normalizeNavPageSettings 批次一白名单同步（★新字段必须归一化，否则落盘即丢）",
+  /o\.pageView === "one" \|\| o\.pageView === "paged"/.test(pageSettingsServerSrc) &&
+  pageSettingsServerSrc.includes("if (o.pagingDisabled === true)") &&
+  pageSettingsServerSrc.includes("if (o.calculatorEnabled === true)") &&
+  pageSettingsServerSrc.includes("if (o.quoteEnabled === true)") &&
+  pageSettingsServerSrc.includes("if (o.visitorStatsEnabled === true)") &&
+  pageSettingsServerSrc.includes("if (o.weatherAutoEffect === true)") &&
+  /out\.dayNightMask = \{ enabled: true, day, night \}/.test(pageSettingsServerSrc));
+ok("NavPage 按组分页：paged 模式 shownSections 单页渲染 + 翻页条 + 键盘 ←/→（过滤/编辑态回落全量）",
+  /const pagedMode = settings\.pageView === "paged" && !queryLower && sections\.length > 0;/.test(navPageSrc) &&
+  navPageSrc.includes("const shownSections = pagedMode ? [sections[safePageIndex]] : sections;") &&
+  navPageSrc.includes('if (e.key === "ArrowLeft") setPageIndex') &&
+  navPageSrc.includes('if (e.key === "ArrowRight") setPageIndex'));
+ok("NavPage 禁止翻页：pagingDisabled 时隐藏翻页条且键盘翻页失效",
+  /const pagingDisabled = pagedMode && settings\.pagingDisabled === true;/.test(navPageSrc) &&
+  navPageSrc.includes("if (!pagedMode || pagingDisabled) return;") &&
+  navPageSrc.includes("pagedMode && !pagingDisabled &&"));
+ok("NavPage 白昼遮罩：白天 6:00–18:00 / 夜间自动切换，浓度钳制 0~90",
+  /const isDaytime = maskHour >= 6 && maskHour < 18;/.test(navPageSrc) &&
+  /Math\.min\(90, Math\.max\(0, isDaytime \? \(dayNight\.day \?\? 25\) : \(dayNight\.night \?\? 55\)\)\)/.test(navPageSrc) &&
+  navPageSrc.includes("style={{ opacity: maskPct / 100 }}"));
+ok("NavPage 天气联动雨/雪效果：手动 weather 优先，联动仅返回雨/雪时生效",
+  /setAutoWeather\(t\.includes\("雨"\) \? "rain" : t\.includes\("雪"\) \? "snow" : ""\)/.test(navPageSrc) &&
+  /settings\.weather && settings\.weather !== "none" \? settings\.weather : autoWeather \|\| "none"/.test(navPageSrc));
+ok("NavPage 访客统计页脚：挂载上报 /api/nav-visit + 在线时长计时",
+  navPageSrc.includes("recordNavVisitApi().then(setVisitStats)") &&
+  navPageSrc.includes("settings.visitorStatsEnabled === true") &&
+  /访问统计 · 总访问/.test(navPageSrc));
+ok("server nav-stats 跨天滚动清零今日计数（本地日期 YYYY-MM-DD）",
+  /if \(s\.todayDate !== today\)/.test(navStatsServerSrc) &&
+  navStatsServerSrc.includes("export function recordNavVisit"));
+ok("NavWidgets 计算器 + 每日一言（语录按日期哈希轮换，不依赖外部接口）",
+  /export function NavCalculator/.test(read("src/components/NavWidgets.tsx")) &&
+  /export function NavQuote/.test(read("src/components/NavWidgets.tsx")) &&
+  /h % QUOTES\.length/.test(read("src/components/NavWidgets.tsx")));
+ok("NavPage 一键填充示例（FlatNas 首次启动自动填充的本地化映射）",
+  navPageSrc.includes("const fillSampleZones") &&
+  navPageSrc.includes("一键填充示例"));
+
 // ============ ② 负向自检 ============
 console.log("\n== ② 负向自检（进程级注入 → 重跑本门禁应 exit 1） ==");
 const SELF = fileURLToPath(import.meta.url);
@@ -138,6 +189,19 @@ const NEGATIVES = [
     name: "注入内层新建弹窗空名可提交回归（确定按钮禁用失效）",
     file: "src/components/NavGroupSettingsModal.tsx",
     inject: (s) => s.replace("disabled={!addName.trim()}", "disabled={false}"),
+  },
+  {
+    name: "注入服务端丢弃展现方式字段（pageView 落盘即丢回归）",
+    file: "server/nav-page-settings.ts",
+    inject: (s) => s.replace('if (o.pageView === "one" || o.pageView === "paged") out.pageView = o.pageView;', ""),
+  },
+  {
+    name: "注入白昼遮罩时段判定失效（昼夜恒用白天浓度回归）",
+    file: "src/pages/NavPage.tsx",
+    inject: (s) => s.replace(
+      "const isDaytime = maskHour >= 6 && maskHour < 18;",
+      "const isDaytime = true;",
+    ),
   },
 ];
 

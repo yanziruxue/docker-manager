@@ -77,6 +77,7 @@ import { createFullBackup, restoreFullBackup, restoreUploadedBackup, exportConfi
 import { getSettings, saveSettings, redactSettings, secretsAreEncrypted } from "./settings.js";
 import { getNavGroups, saveNavGroups } from "./nav-groups.js";
 import { getNavPageSettings, saveNavPageSettings } from "./nav-page-settings.js";
+import { recordNavVisit } from "./nav-stats.js";
 import { getNavWeather } from "./weather.js";
 import {
   resolveCustomIconDir,
@@ -2244,6 +2245,15 @@ app.put("/api/nav-page-settings", (req, res) => {
     res.json({ success: true, data });
   } catch (err: any) {
     res.status(500).json({ success: false, error: err?.message || "保存导航页面设置失败" });
+  }
+});
+
+/** 访客统计（v1.56.0，照搬 FlatNas 页脚访客统计）：导航页挂载上报一次，返回总/今日计数 */
+app.post("/api/nav-visit", (_req, res) => {
+  try {
+    res.json({ success: true, data: recordNavVisit() });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || "访客统计失败" });
   }
 });
 

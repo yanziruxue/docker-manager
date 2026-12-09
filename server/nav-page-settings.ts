@@ -90,6 +90,23 @@ function normalizeNavPageSettings(v: any): Record<string, unknown> {
   }
   // 网格自由布局：仅显式 true 开启（默认关 = 现有流式布局）
   if (o.gridEnabled === true) out.gridEnabled = true;
+
+  // ===== v1.56.0 照搬 FlatNas：展现方式 / 计算器 / 每日一言 / 白昼遮罩 / 天气联动 / 访客统计 =====
+  // 展现方式：one=一栏页（默认）；paged=按组分页；非法值不落键（前端回落 one）
+  if (o.pageView === "one" || o.pageView === "paged") out.pageView = o.pageView;
+  // 禁止翻页：仅显式 true（仅 paged 模式生效）
+  if (o.pagingDisabled === true) out.pagingDisabled = true;
+  if (o.calculatorEnabled === true) out.calculatorEnabled = true;
+  if (o.quoteEnabled === true) out.quoteEnabled = true;
+  if (o.visitorStatsEnabled === true) out.visitorStatsEnabled = true;
+  // 天气联动环境效果：仅显式 true
+  if (o.weatherAutoEffect === true) out.weatherAutoEffect = true;
+  // 白昼遮罩：enabled 显式 true；day/night 钳制 0~90（默认白天 25 / 夜间 55）
+  if (o.dayNightMask && typeof o.dayNightMask === "object" && o.dayNightMask.enabled === true) {
+    const day = num(o.dayNightMask.day, 0, 90, 25);
+    const night = num(o.dayNightMask.night, 0, 90, 55);
+    out.dayNightMask = { enabled: true, day, night };
+  }
   return out;
 }
 
