@@ -18,6 +18,14 @@
 
 ---
 
+## v1.54.1 — 2026-12-09（**main 分支 · 已构建**）
+
+### 优化：导航页卡片墙水平居中
+
+- **已完成**：默认（非网格流式布局）卡片墙 `NavBoard.tsx` 由 `flex flex-wrap items-start` 改为追加 `justify-center` —— 默认白色纯色页面上图标/卡片整体水平居中，换行后每行也居中，不再靠左。网格自由布局（gridEnabled）不受影响（手动摆格坐标保持不变）。同步适配 `check-nav.mjs` 正向断言 + 负向注入锚点（class 串含 `justify-center`）。验证：check-nav 279 ok、test:gates 29 组 0 FAIL、双 tsc 0 错；产物硬核验全 PASS（二进制 SHA `db65106e…81bf9`，zip/deb 内与 postject 产物逐字节一致，ELF `7f454c46`+e_machine=62，版本锚点 1.54.1，前端 base64 嵌入一致）。
+- **未完成 / 已知限制**：无。
+- **下一步**：无。
+
 ## v1.54.0 — 2026-12-09（**main 分支 · 已构建**）
 
 ### 新增：照搬 Infinity 新标签页 / FlatNas 第二批（10 项选 9，一次性合入）

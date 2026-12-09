@@ -513,7 +513,8 @@ export function NavBoard({
           })}
         </div>
       ) : (
-        <div className="flex flex-wrap items-start" style={{ gap: gridGap }}>
+        // v1.54.1：卡片墙水平居中（默认白色纯色页面上图标不再靠左，整行换行后也居中）
+        <div className="flex flex-wrap items-start justify-center" style={{ gap: gridGap }}>
           {apps.map((a, i) => {
             // 全部视图下卡片归属真实分组（由 resolveGroupOf 解析），用于拖拽跨组
             const cardGroupId = resolveGroupOf?.(a.id) || group.id;

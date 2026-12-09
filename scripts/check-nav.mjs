@@ -455,8 +455,8 @@ ok("★ 堆栈编辑弹窗 LABELS / SETTINGS 图标增加「下载」入口，�
   stacksSrc.includes("settings.name.trim() || stack.name"));
 
 // v1.52.5：卡片墙换行 / 实时预览事务链 / 天气与图标形状全部平铺
-ok("★ 卡片墙自动换行且无横向滚动条（含水平布局）",
-  board.includes('className="flex flex-wrap items-start"') &&
+ok("★ 卡片墙自动换行且无横向滚动条（含水平布局；v1.54.1 整体水平居中）",
+  board.includes('className="flex flex-wrap items-start justify-center"') &&
   !board.includes("overflow-x-auto") && !board.includes("snap-x") && !board.includes("snap-start"));
 ok("★ 分区设置草稿实时上抛预览，保存提交 / 取消撤销恢复",
   gs.includes("onPreview: (zones: NavZone[] | null) => void") &&
@@ -705,7 +705,7 @@ if (!process.env.NAV_GATE_NEGATIVE_CHILD) {
     {
       name: "注入卡片墙横向滚动回归（撤回自动换行）",
       rel: "src/components/NavBoard.tsx",
-      inject: (s) => s.replace('className="flex flex-wrap items-start"', 'className="flex gap-3 overflow-x-auto snap-x"'),
+      inject: (s) => s.replace('className="flex flex-wrap items-start justify-center"', 'className="flex gap-3 overflow-x-auto snap-x"'),
     },
     {
       name: "注入预览事务标志缺失回归（保存被误判为取消）",
