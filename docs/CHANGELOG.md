@@ -18,7 +18,33 @@
 
 ---
 
-## v1.65.1 — 2026-12-10（**main 分支 · 构建中**）
+## v1.65.2 — 2026-12-10（main 分支）
+
+**卡片网格排布从页面设置项收敛为代码内常量（设置页不再对外开放）**
+
+**已完成**
+- 原因：网格自由布局已是唯一实际使用的排布方式，保留「启用」勾选框只会造成「关掉后卡片墙变流式」的误操作；按用户要求把开关写进代码变量，设置页不再暴露。
+- 新增 `src/lib/nav-grid.ts`：`export const NAV_GRID_FREE_LAYOUT = true;`（含注释说明改 false 可临时回退旧流式卡片墙，需重新出包）。
+- `src/pages/NavPage.tsx`：`gridEnabled={NAV_GRID_FREE_LAYOUT}`；右键菜单 `const gridMode = NAV_GRID_FREE_LAYOUT;`（尺寸档位判定同理恒开）。
+- `src/components/NavPageSettingsModal.tsx`：删除 `tab === "grid"` 整个内容分支（开关 + 说明段落）、删除 draft 的 `gridEnabled` 初始值、`SETTING_CATEGORIES` 5 → **4 类**（分区与分组 / 外观与背景 / 小组件 / 网络与模式）。
+- `src/types.ts`：删 `NavPageSettings.gridEnabled`；`server/nav-page-settings.ts`：删白名单落盘（历史配置里的 `gridEnabled` 属非白名单键，读取时**自动剥离**，不需要迁移脚本）。
+- `src/components/NavBoard.tsx`：保留 `gridEnabled` prop 作为渲染分支（值由常量下传，改常量即可整体回退），仅更新注释。
+- `scripts/check-nav-flatnas.mjs`：分类断言 5 → 4 并加「无网格布局分类」；内容分支计数 5 → 4；新增 1 条断言（常量存在 + 设置页零残留 + NavPage 常量接线）+ 2 条负向注入（分类被加回 / `gridEnabled={false}` 旁路）；72 → **75 PASS**。
+- `scripts/check-nav-widgets.mjs`：4 条断言从「页面设置开关」口径改为「已移出页面设置」零残留口径（server / types / NavPage 常量接线 / modal），36 PASS 不变。
+- 文案收敛：`NavPageSettingsModal` 文件头注释 5 类 → 4 类；`NavPage` 设置按钮 `title` 去掉「网格布局」；`NavAppModal` iframe 说明「建议搭配网格布局放大卡片」→「网页卡片在画布上为 2×2，可右键调尺寸」（`dist` 内「网格布局 / 网格自由布局」零命中）。
+- 验证：
+  - 静态：双 `tsc --noEmit` exit 0；`check-nav-flatnas` **75 PASS**（13 条负向全检出）、`check-nav` 301 ok、`check-nav-widgets` 36 PASS。
+  - 产物：二进制 131,009,728 B，SHA-256 `d21f99a31d7c924b…59210f10`；zip 43,306,607 B（`aee28db6…2a58c58e`）/ deb 43,025,694 B（`43726afc…6067c23`）内二进制与产物 SHA **三方一致**；ELF `7f454c46` + e_machine=62；blob 6,083,827 B；版本锚点 `"1.65.2"` ×2；`dist/` 2 个前端文件 base64 与 `bundle.js` 内嵌**逐字节一致**（二进制前缀 HIT）；产物内可读到 `const sM=!0` 与 `gridEnabled:sM` 下传接线。
+
+**未完成 / 已知限制**
+- 升级后原先勾掉网格开关（流式卡片墙）的配置会直接进入网格画布，卡片按组内序号自动迁移，坐标不会丢；但用户无法再从界面回到流式布局（只能改常量重新出包）。
+
+**下一步**
+- 无。
+
+---
+
+## v1.65.1 — 2026-12-10（main 分支）
 
 **卡片描述文字自动跟随背景亮度（含 v1.65.0 顶栏自动收起；本版构建覆盖 v1.65.0 产物）**
 

@@ -1,10 +1,11 @@
 /**
  * 导航页「页面设置」弹窗（v1.51.8）：作用于整页外观与环境，与分组卡片设置（v1.51.7）解耦。
- * 分区：背景图片 / 壁纸轮播（v1.53.18）/ 搜索栏（v1.54.0）/ 时钟 / 天气预报 / 倒计时 / 网格布局 /
+ * 分区：背景图片 / 壁纸轮播（v1.53.18）/ 搜索栏（v1.54.0）/ 时钟 / 天气预报 / 倒计时 /
  * 环境天气效果 / 内外网默认模式 / 白昼模式。
  * v1.55.0：照搬 FlatNas SettingsModal——单列长表单改为左侧分类侧栏 + 右侧内容区，弹窗加宽 max-w-2xl。
- * v1.64.5：分类收敛为 5 类（分区与分组 / 外观与背景 / 小组件 / 网格布局 / 网络与模式）——
- * 顶部搜索栏本身是小部件，原独立分类并入「小组件」，作为该分类第一块。
+ * v1.64.5：顶部搜索栏本身是小部件，原独立分类并入「小组件」，作为该分类第一块。
+ * v1.65.2：分类收敛为 4 类（分区与分组 / 外观与背景 / 小组件 / 网络与模式）——
+ * 卡片网格排布改为代码内常量（src/lib/nav-grid.ts）恒开，设置页不再暴露开关。
  * 保存经 onSave 整体落盘（服务端 normalizeNavPageSettings 兜底校验）。
  * 铁律：弹窗无下拉框、全部平铺（check-nav 锁定）。
  */
@@ -62,7 +63,6 @@ const SETTING_CATEGORIES: { id: string; label: string }[] = [
   { id: "appearance", label: "外观与背景" },
   // v1.64.5：原独立「搜索栏」分类并入「小组件」（顶部搜索栏本身也是小组件）
   { id: "widgets", label: "小组件" },
-  { id: "grid", label: "网格布局" },
   { id: "network", label: "网络与模式" },
 ];
 
@@ -139,7 +139,6 @@ export function NavPageSettingsModal({
     clockEnabled: initial.clockEnabled ?? false,
     weatherCfg: initial.weatherCfg,
     countdowns: initial.countdowns || [],
-    gridEnabled: initial.gridEnabled ?? false,
     pageView: initial.pageView || "one",
     pagingDisabled: initial.pagingDisabled ?? false,
     calculatorEnabled: initial.calculatorEnabled ?? false,
@@ -829,27 +828,6 @@ export function NavPageSettingsModal({
             </div>
             <p className="text-[11px] text-slate-400 leading-relaxed">
               任务清单与随手记录，数据服务端落盘（上限 200 条）；每次改动即存 + 15 秒轮询，多端打开一致。
-            </p>
-          </section>
-          </>)}
-
-          {tab === "grid" && (<>
-          {/* ===== v1.54.0 网格自由布局开关（#15） ===== */}
-          <section className="rounded-xl border border-slate-100 bg-slate-50/60 p-3">
-            <div className="flex items-center justify-between">
-              <p className="text-xs font-medium text-slate-600">网格自由布局</p>
-              <label className="flex items-center gap-1.5 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={draft.gridEnabled ?? false}
-                  onChange={(e) => patch({ gridEnabled: e.target.checked })}
-                  className="accent-rose-500"
-                />
-                <span className="text-[12px] text-slate-500">启用</span>
-              </label>
-            </div>
-            <p className="text-[11px] text-slate-400 leading-relaxed mt-1">
-              卡片按网格坐标排布（旧配置自动迁移，无需手动整理）；编辑模式下按住卡片拖拽换位（自动吸附网格），右键卡片可调尺寸档位。
             </p>
           </section>
           </>)}

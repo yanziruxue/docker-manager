@@ -43,6 +43,7 @@ const widgetsSrc = read("src/components/NavWidgets.tsx");
 const importModalSrc = read("src/components/NavBookmarkImportModal.tsx");
 const appSrc = read("src/App.tsx");
 const bgContrastSrc = read("src/utils/bgContrast.ts");
+const navGridSrc = read("src/lib/nav-grid.ts");
 
 // --- types ---
 ok("types.ts NavGroup 新增 titleColor/autoHideTitle/bgImage/bgBlur/bgMask",
@@ -73,21 +74,29 @@ ok("NavBoard 卡片级背景优先于组级（effBgImage/effBgBlur/effBgMask）"
   /const effBgMask = app\.bgImage \? \(app\.bgMask \?\? 0\) : \(groupBg\?\.bgMask \?\? 0\);/.test(boardSrc));
 
 // --- #1 页面设置弹窗分类侧栏 ---
-ok("NavPageSettingsModal 分类侧栏 5 类平铺按钮（分区与分组/外观与背景/小组件/网格布局/网络与模式）",
+ok("NavPageSettingsModal 分类侧栏 4 类平铺按钮（分区与分组/外观与背景/小组件/网络与模式）",
   pageModalSrc.includes("SETTING_CATEGORIES") &&
   pageModalSrc.includes("分区与分组") &&
   pageModalSrc.includes("外观与背景") &&
-  pageModalSrc.includes("小组件") && pageModalSrc.includes("网格布局") &&
-  pageModalSrc.includes("网络与模式"));
+  pageModalSrc.includes("小组件") && pageModalSrc.includes("网络与模式") &&
+  // v1.65.2：卡片网格排布收敛为代码内常量，独立的网格布局分类已移除
+  !pageModalSrc.includes('label: "网格布局"'));
+ok("★ v1.65.2 卡片网格排布收敛为代码内常量（设置页零残留 + NavPage 常量接线）",
+  navGridSrc.includes("export const NAV_GRID_FREE_LAYOUT = true;") &&
+  !pageModalSrc.includes("gridEnabled") &&
+  !pageModalSrc.includes("网格自由布局") &&
+  /gridEnabled=\{NAV_GRID_FREE_LAYOUT\}/.test(navPageSrc) &&
+  navPageSrc.includes("const gridMode = NAV_GRID_FREE_LAYOUT;") &&
+  navPageSrc.includes('from "../lib/nav-grid"'));
 ok("★ v1.64.5 顶部搜索栏归入「小组件」：独立的搜索栏分类已删除、搜索栏 section 只在 widgets 分支内",
   !pageModalSrc.includes('label: "搜索栏"') &&
   !pageModalSrc.includes('tab === "search"') &&
   // 搜索栏开关与 widgets 分支同处一个条件分支内（顺序：搜索栏 → 时钟 → …）
   pageModalSrc.indexOf('{tab === "widgets"') < pageModalSrc.indexOf(">顶部搜索栏</p>") &&
   pageModalSrc.includes("searchBarEnabled"));
-ok("NavPageSettingsModal 按 tab 条件渲染（5 个内容分支，v1.64.5 合并搜索栏）+ 弹窗加宽 max-w-2xl",
+ok("NavPageSettingsModal 按 tab 条件渲染（4 个内容分支，v1.65.2 移除网格布局分类）+ 弹窗加宽 max-w-2xl",
   // 只数内容分支（`{tab === "x" && (`），底栏的 `{tab === "zones" ? (` 三元不算
-  (pageModalSrc.match(/\{tab === "\w+" &&/g) || []).length === 5 && pageModalSrc.includes("max-w-2xl"));
+  (pageModalSrc.match(/\{tab === "\w+" &&/g) || []).length === 4 && pageModalSrc.includes("max-w-2xl"));
 ok("★ v1.64.4 导航页设置弹窗定高（切换分类不再跟随内容变高变矮）",
   pageModalSrc.includes("h-[88vh] max-h-[760px]") &&
   // 定高必须配内容区滚动，否则长分类被裁切
@@ -386,6 +395,17 @@ const NEGATIVES = [
     file: "src/pages/NavPage.tsx",
     inject: (s) => s.replace("const descOnDark = bgBaseLum * (1 - maskPct / 100) < 0.5;",
                              "const descOnDark = false;"),
+  },
+  {
+    name: "注入网格排布开关重回设置页（已收敛为代码常量又对外开放回归）",
+    file: "src/components/NavPageSettingsModal.tsx",
+    inject: (s) => s.replace("const SETTING_CATEGORIES: { id: string; label: string }[] = [",
+                             "const SETTING_CATEGORIES: { id: string; label: string }[] = [\n  { id: \"grid\", label: \"网格布局\" },"),
+  },
+  {
+    name: "注入网格排布常量被旁路（NavPage 改回读页面设置字段，恒不生效回归）",
+    file: "src/pages/NavPage.tsx",
+    inject: (s) => s.replace("gridEnabled={NAV_GRID_FREE_LAYOUT}", "gridEnabled={false}"),
   },
 ];
 

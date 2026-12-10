@@ -96,8 +96,7 @@ function normalizeNavPageSettings(v: any): Record<string, unknown> {
       .slice(0, 12);
     if (cds.length) out.countdowns = cds;
   }
-  // 网格自由布局：仅显式 true 开启（默认关 = 现有流式布局）
-  if (o.gridEnabled === true) out.gridEnabled = true;
+  // 网格排布：v1.65.2 起收敛为前端代码内常量，页面级不再落盘（历史配置里的旧键读取时自动剥离）
 
   // ===== v1.56.0 照搬 FlatNas：展现方式 / 计算器 / 每日一言 / 白昼遮罩 / 天气联动 / 访客统计 =====
   // 展现方式：one=一栏页（默认）；paged=按组分页；非法值不落键（前端回落 one）

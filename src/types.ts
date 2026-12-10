@@ -1072,8 +1072,6 @@ export interface NavPageSettings {
   weatherCfg?: NavWeatherCfg;
   /** 倒计时/正计时列表（v1.54.0，照搬 FlatNas 倒计时部件） */
   countdowns?: NavCountdown[];
-  /** 网格自由布局开关（v1.54.0，默认关 = 现有流式布局；开启后卡片按 grid 坐标排布、编辑态可拖拽吸附） */
-  gridEnabled?: boolean;
   /** v1.56.0 WEB 端展现方式：one=一栏页（默认，现有行为）；paged=按组分页（每个分组一页，翻页切换） */
   pageView?: "one" | "paged";
   /** v1.56.0 禁止翻页（仅 paged 模式生效：隐藏翻页控件与键盘翻页，锁定当前页） */

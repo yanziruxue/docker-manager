@@ -440,7 +440,7 @@ export function NavAppModal({
               />
               <label htmlFor="nav-app-embed" className="flex-1 text-[13px] text-slate-700 leading-5 cursor-pointer select-none">
                 iframe 网页嵌入
-                <span className="block text-[11px] text-slate-400">卡片内直接渲染「外网链接」网页（Grafana / 监控面板等）；建议搭配网格布局放大卡片</span>
+                <span className="block text-[11px] text-slate-400">卡片内直接渲染「外网链接」网页（Grafana / 监控面板等）；网页卡片在画布上为 2×2，可右键调尺寸</span>
               </label>
             </div>
             <div>

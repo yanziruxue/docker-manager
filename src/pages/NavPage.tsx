@@ -18,6 +18,7 @@ import { NavBoard, useNavIconMap } from "../components/NavBoard";
 import { NavAppModal } from "../components/NavAppModal";
 import { NavPageSettingsModal } from "../components/NavPageSettingsModal";
 import { NavBookmarkImportModal } from "../components/NavBookmarkImportModal";
+import { NAV_GRID_FREE_LAYOUT } from "../lib/nav-grid";
 import { NavCalculator, NavCalendar, NavClock, NavClockWeather, NavCountdowns, NavQuote, NavSearchBar, NavTodos, NavWeatherWidget } from "../components/NavWidgets";
 import { WeatherEffect } from "../components/WeatherEffect";
 import { getNavWeatherApi, listNavWallpapersApi, recordNavVisitApi } from "../api";
@@ -651,7 +652,7 @@ export function NavPage({ navZones, onSaveNavZones, containers, navPageSettings,
           <button
             onClick={() => openPageSettings({ zoneId: isAll ? undefined : effectiveTab })}
             className="w-8 h-8 rounded-full bg-white/85 text-rose-600 flex items-center justify-center shadow-sm backdrop-blur-sm hover:bg-white hover:scale-105 transition-all"
-            title="导航页设置（外观与背景 / 分区与分组 / 搜索栏 / 小组件 / 网格布局 / 网络与模式）"
+            title="导航页设置（外观与背景 / 分区与分组 / 搜索栏 / 小组件 / 网络与模式）"
           >
             <SlidersHorizontal size={15} />
           </button>
@@ -745,7 +746,7 @@ export function NavPage({ navZones, onSaveNavZones, containers, navPageSettings,
                 onCardDragEnd={onCardDragEnd}
                 onCardDrop={onCardDrop}
                 onAppContextMenu={openAppContextMenu}
-                gridEnabled={settings.gridEnabled === true}
+                gridEnabled={NAV_GRID_FREE_LAYOUT}
                 onGridMove={handleGridMove}
                 hoverEffect={settings.hoverEffect || "scale"}
                 showCardDesc={settings.showCardDesc === true}
@@ -830,7 +831,7 @@ export function NavPage({ navZones, onSaveNavZones, containers, navPageSettings,
           v1.54.0（#17/#15）：+ 复制项目 + 移动到分组（全部组平铺）+ 尺寸档位（网格模式） */}
       {ctxMenu && (() => {
         const fromGid = resolveGroupOf(ctxMenu.app.id);
-        const gridMode = settings.gridEnabled === true;
+        const gridMode = NAV_GRID_FREE_LAYOUT;
         const sizePresets: [number, number][] = [[0.5, 1], [1, 1], [1.5, 1], [2, 1], [2.5, 1], [1, 2], [1.5, 2], [2, 2], [3, 2], [2, 3], [4, 2]];
         return (
           <>

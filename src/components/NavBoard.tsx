@@ -418,7 +418,7 @@ export function NavBoard({
   /** v1.52.19：右键卡片 → 上下文菜单（另一种网络模式打开 / 编辑 / 删除）。
    *  altUrl = 按「与当前生效分区相反」解析出的地址；altZone = 该地址所属分区（菜单第一项文案用）。 */
   onAppContextMenu?: (app: NavAppItem, altUrl: string, altZone: WebuiZone, e: ReactMouseEvent) => void;
-  /** v1.54.0 网格自由布局开关（#15，页面设置 gridEnabled 下传）：true 时分组渲染为网格画布 */
+  /** 网格排布（v1.54.0 logic，v1.65.2 起由 src/lib/nav-grid 常量恒开、设置页不再暴露）：true 时分组渲染为网格画布 */
   gridEnabled?: boolean;
   /** v1.54.0 网格拖拽落位回调（编辑态鼠标拖拽松手时触发；NavPage 落盘 app.grid） */
   onGridMove?: (appId: string, groupId: string, grid: NavAppGrid) => void;

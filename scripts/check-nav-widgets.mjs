@@ -56,8 +56,9 @@ ok("index.ts 挂 /api/nav-weather 路由（await getNavWeather）",
   indexSrc.includes('app.get("/api/nav-weather"') && /nav-weather[\s\S]{0,120}await getNavWeather\(\)/.test(indexSrc));
 
 // --- 页面设置归一化 ---
-ok("nav-page-settings.ts 搜索栏/时钟/网格开关仅显式 true 开启",
-  npsSrc.includes("if (o.searchBarEnabled === true)") && npsSrc.includes("if (o.clockEnabled === true)") && npsSrc.includes("if (o.gridEnabled === true)"));
+ok("nav-page-settings.ts 搜索栏/时钟开关仅显式 true 开启（网格排布 v1.65.2 起不落盘）",
+  npsSrc.includes("if (o.searchBarEnabled === true)") && npsSrc.includes("if (o.clockEnabled === true)") &&
+  !npsSrc.includes("gridEnabled"));
 ok("nav-page-settings.ts 搜索引擎 url 必须含 %s（逐项校验限 12 个）",
   /\.includes\("%s"\)/.test(npsSrc) && /\.slice\(0, 12\)/.test(npsSrc));
 ok("nav-page-settings.ts 天气配置 provider 白名单 + key/location 齐备才落盘",
@@ -70,10 +71,10 @@ ok("nav-page-settings.ts 倒计时 title 非空 + date YYYY-MM-DD 校验限 12 �
 ok("types.ts NavAppItem 新增 grid/embed/bgImage/bgBlur/bgMask",
   typesSrc.includes("grid?: NavAppGrid") && typesSrc.includes("embed?: boolean") &&
   typesSrc.includes("bgImage?: string") && typesSrc.includes("bgBlur?: number") && typesSrc.includes("bgMask?: number"));
-ok("types.ts NavPageSettings 新增搜索/时钟/天气/倒计时/网格字段",
+ok("types.ts NavPageSettings 新增搜索/时钟/天气/倒计时字段（网格排布 v1.65.2 起移出页面设置）",
   typesSrc.includes("searchBarEnabled?: boolean") && typesSrc.includes("searchEngines?: NavSearchEngine[]") &&
   typesSrc.includes("clockEnabled?: boolean") && typesSrc.includes("weatherCfg?: NavWeatherCfg") &&
-  typesSrc.includes("countdowns?: NavCountdown[]") && typesSrc.includes("gridEnabled?: boolean"));
+  typesSrc.includes("countdowns?: NavCountdown[]") && !typesSrc.includes("gridEnabled?: boolean"));
 
 // --- api ---
 ok("api.ts getNavWeatherApi 无双重解包（request 已解包 json.data）",
@@ -114,8 +115,8 @@ ok("NavBoard 卡片背景层：模糊 + 遮罩浓度钳制 0~90（v1.55.0 卡片
 ok("NavPage 过滤：非编辑态按 name/description/remark/url 匹配（大小写不敏感）",
   /const queryLower = !editMode \? navQuery\.trim\(\)\.toLowerCase\(\) : ""/.test(navSrc) &&
   navSrc.includes(".toLowerCase()") && navSrc.includes(".includes(queryLower)"));
-ok("NavPage 网格开关与落盘接线（gridEnabled 下传 + onGridMove）",
-  /gridEnabled=\{settings\.gridEnabled === true\}/.test(navSrc) && navSrc.includes("onGridMove={handleGridMove}"));
+ok("NavPage 网格排布常量接线（NAV_GRID_FREE_LAYOUT 下传 + onGridMove）",
+  /gridEnabled=\{NAV_GRID_FREE_LAYOUT\}/.test(navSrc) && navSrc.includes("onGridMove={handleGridMove}"));
 ok("NavPage 右键菜单：复制项目 + 移动到分组（全组平铺）+ 网格尺寸档位",
   navSrc.includes("duplicateApp") && navSrc.includes("移动到分组") && navSrc.includes("updateAppGrid(ctxMenu.app.id, fromGid, { w, h })"));
 ok("NavPage 小部件行接线（搜索栏/时钟/天气/倒计时）",
@@ -128,9 +129,9 @@ ok("NavPage 复制项目：新 id + 名称加「副本」+ 网格坐标回落自
 // --- 配置 UI（平铺铁律）---
 ok("NavPageSettingsModal 弹窗无下拉框（全平铺铁律，v1.54.0 新增分区未引入 select）",
   !modalSrc.includes("<select"));
-ok("NavPageSettingsModal 搜索引擎/倒计时编辑器 + 网格开关",
+ok("NavPageSettingsModal 搜索引擎/倒计时编辑器（网格排布开关已移出设置页）",
   modalSrc.includes("添加引擎") && modalSrc.includes("添加项") &&
-  /checked=\{draft\.gridEnabled \?\? false\}/.test(modalSrc));
+  !modalSrc.includes("gridEnabled"));
 ok("NavPageSettingsModal 天气配置：双 provider 平铺 + key/location 输入",
   modalSrc.includes("和风天气") && modalSrc.includes("心知天气") &&
   /value=\{draft\.weatherCfg\?\.key \|\| ""\}/.test(modalSrc));
