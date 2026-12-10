@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from "react";
+import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { TopBar } from "./components/TopBar";
 import { Dashboard } from "./pages/Dashboard";
 import { NavPage } from "./pages/NavPage";
@@ -98,6 +98,31 @@ function readStoredPage(): PageKey | null {
   }
 }
 
+/**
+ * 卡片描述显隐（v1.64.1）——「本机显示偏好」，localStorage 即时真源。
+ *
+ * v1.63.0 只存服务端 pageSettings.showCardDesc：顶栏按钮点击是**异步 PUT**，
+ * 用户点完立刻刷新（或 PUT 因网络/鉴权失败）时状态就丢了，表现为「刷新后恢复隐藏」。
+ * 现改为：**本地同步落盘（零网络、刷新即恢复）** + 服务端镜像（跨浏览器/跨设备兜底）。
+ * 读取优先级：本地有值 → 用本地；本地无值 → 回落服务端镜像。
+ */
+const NAV_DESC_STORAGE_KEY = "dmgr.navShowCardDesc";
+function readNavDescPref(): boolean | null {
+  try {
+    const v = localStorage.getItem(NAV_DESC_STORAGE_KEY);
+    return v === "1" ? true : v === "0" ? false : null;
+  } catch {
+    return null;
+  }
+}
+function writeNavDescPref(on: boolean): void {
+  try {
+    localStorage.setItem(NAV_DESC_STORAGE_KEY, on ? "1" : "0");
+  } catch {
+    /* 隐私模式 / 禁用存储：忽略，仍走服务端镜像 */
+  }
+}
+
 export default function App() {
   const [page, setPage] = useState<PageKey>(() => readStoredPage() ?? "dashboard");
 
@@ -122,6 +147,9 @@ export default function App() {
   const [navZones, setNavZones] = useState<NavZone[]>([]);
   // 导航页「页面设置」（v1.51.8：整页外观/环境，独立 state，不借道 settings / SystemSettings）
   const [navPageSettings, setNavPageSettings] = useState<NavPageSettings>({});
+  // 卡片描述显隐（v1.64.1）：本机偏好单独成 state —— 同步从 localStorage 取初值，
+  // 刷新后第一帧即恢复用户上次选择，不等服务端 GET 往返（原实现要等网络，慢/失败就「恢复隐藏」）
+  const [navShowCardDesc, setNavShowCardDesc] = useState<boolean>(() => readNavDescPref() === true);
   const [dataLoading, setDataLoading] = useState(false);
   const [dataError, setDataError] = useState<string | null>(null);
   const [checkingUpdates, setCheckingUpdates] = useState(false);
@@ -351,6 +379,10 @@ export default function App() {
         if (versionInfo?.version) setRuntimeVersion(versionInfo.version);
         setNavZones(navGroupsData || []);
         setNavPageSettings(navPageSettingsData || {});
+        // 描述显隐（v1.64.1）：本地无记录时才采纳服务端镜像；本地有值 = 本机偏好优先
+        if (readNavDescPref() === null && (navPageSettingsData as NavPageSettings | null)?.showCardDesc === true) {
+          setNavShowCardDesc(true);
+        }
         // 登录后默认显示页面（v1.42.9）：仅在登录态就绪、settings 已加载时跳转一次。
         // v1.50.7：sessionStorage 已有会话页面记录（刷新/会话内重登）时优先恢复刷新前页面，
         // 仅全新会话（新开标签、无记录）才落到设置里的默认页面。
@@ -729,13 +761,33 @@ export default function App() {
   );
 
   // 导航页「页面设置」落盘（v1.51.8：独立通道，不借道 settings / SystemSettings）
+  // v1.64.1：showCardDesc 的真源是 navShowCardDesc（本地即时偏好），这里只做服务端镜像
   const handleSaveNavPageSettings = useCallback(
     (s: NavPageSettings) => {
-      void saveNavPageSettingsApi(s).then(setNavPageSettings).catch((err) => {
-        console.error("保存导航页页面设置失败:", err);
-      });
+      // 描述显隐：先同步写本地 + 立即改 state —— 不动网络，刷新/断网/点完就刷都不会回退
+      if (typeof s.showCardDesc === "boolean") {
+        writeNavDescPref(s.showCardDesc);
+        setNavShowCardDesc(s.showCardDesc);
+      }
+      // 其余字段乐观更新：点击即反映，不等往返
+      setNavPageSettings((prev) => ({ ...prev, ...s }));
+      void saveNavPageSettingsApi(s)
+        .then((data) => {
+          // 服务端返回的是归一化结果（关闭时为删键），直接作为页面设置权威值；
+          // showCardDesc 不从这里回写，始终由 navShowCardDesc 提供 ⇒ 不会因删键而「恢复隐藏」
+          setNavPageSettings(data);
+        })
+        .catch((err) => {
+          console.error("保存导航页页面设置失败:", err);
+        });
     },
     [],
+  );
+
+  // 导航页渲染用的页面设置视图：showCardDesc 由本机偏好 state 覆盖（v1.64.1）
+  const navPageSettingsView = useMemo(
+    () => ({ ...navPageSettings, showCardDesc: navShowCardDesc }),
+    [navPageSettings, navShowCardDesc],
   );
 
   // 标签库新建标签（v1.49.2）：堆栈 LABELS 标签选择器输入无匹配时「+ 新建」直达，
@@ -988,7 +1040,7 @@ export default function App() {
               navZones={navZones}
               onSaveNavZones={handleSaveNavZones}
               containers={containers}
-              navPageSettings={navPageSettings}
+              navPageSettings={navPageSettingsView}
               onSaveNavPageSettings={handleSaveNavPageSettings}
             />
           )}

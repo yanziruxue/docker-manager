@@ -18,6 +18,22 @@
 
 ---
 
+## v1.64.1 — 2026-12-10（**main 分支 · 构建中**）
+
+**描述显隐改「本机即时持久化」+ 移除卡片内描述占位**
+
+- **需求**：①「描述显隐」刷新后恢复隐藏状态；②卡片内描述的位置没有移除，需要移除卡片内描述占位。
+- **根因（①）**：v1.63.0 的开关只存服务端 `pageSettings.showCardDesc`，顶栏按钮点击是**异步 PUT**、无本地乐观更新、无本地记录。实测（CDP 端到端 + curl）服务端归一化/落盘/回读均正常，因此问题出在**时序窗口**：点完立刻刷新、PUT 失败（401/网络）、或换浏览器首帧未等到 GET 返回，都会回到默认隐藏。同时关闭时服务端是**删键**，GET 回来就"没有该字段"，前端只能当 false —— 无本地记录时无法区分"从未设置"与"用户主动关闭"。
+- **做法（①）**：
+  - 新增 `dmgr.navShowCardDesc`（localStorage）作为**本机即时真源**：`readNavDescPref()` / `writeNavDescPref()`（`"1"/"0"`，隐私模式失败静默）。
+  - App 新增独立 state `navShowCardDesc`，**初值同步从 localStorage 取**——刷新第一帧即恢复，不等网络往返。
+  - `handleSaveNavPageSettings` 改为：先写本地 + 立即改 state，再异步 PUT 镜像服务端；其余字段也做乐观更新（点击即反映），服务端返回后用归一化结果校正。
+  - 渲染改用合成视图 `navPageSettingsView = useMemo(() => ({ ...navPageSettings, showCardDesc: navShowCardDesc }))`，传 `navPageSettings={navPageSettingsView}`——**服务端"删键"不会再让界面回退到隐藏**（`showCardDesc` 永不由 GET 回写）。
+  - 初始化：仅当本地**无记录**时才采纳服务端镜像（`if (readNavDescPref() === null && (navPageSettingsData as NavPageSettings | null)?.showCardDesc === true)`），保证换浏览器/换设备仍能继承上次选择。
+- **做法（②）**：`NavBoard.tsx` 删除两处占位——竖排 `<span className="h-[15px] relative" aria-hidden="true" />`、水平 `<div className="h-[15px]" aria-hidden="true" />`。竖排定高不变（`cardSize×1.067`），释放的 15px 由图标区 `flex-1` 吃掉、名称贴卡片底部内边距；水平卡片高度回落到内容自适应。描述仍只由 `descBelow`（`absolute top-full`）在卡片外单行显示。
+- **验证**：无头 Chrome CDP 端到端（登录 → 导航页 → 点按钮 → **立即 reload**）——开：`descCount 2 / aria-pressed true / localPref "1"`；关：`descCount 0 / false / "0"`；两轮刷新均保持，`h-[15px]` 占位计数 0。check-nav **299 ok / 0 FAIL**（+2 断言：本地真源 + 占位移除，另 1 条旧"占位对齐"断言改写）；双 tsc 0 错。
+- **已知限制**：本机偏好优先于服务端镜像（同一浏览器以本地为准；换浏览器时若本地无记录才继承服务端）；取消占位后水平卡片会比之前矮约 15px（内容自适应），竖排名称更贴底。
+
 ## v1.64.0 — 2026-12-10（**main 分支 · 构建中**）
 
 **导航页改为左右分栏：移除左侧竖栏，左栏小组件 / 右栏卡片书签，比例可调**

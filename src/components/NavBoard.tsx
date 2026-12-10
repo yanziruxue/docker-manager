@@ -303,8 +303,8 @@ function AppCard({
         {iconBlock}
         <div className="min-w-0 flex-1 relative">
           <div className="text-[13px] font-medium truncate" style={{ color: titleColor }}>{app.name}</div>
-          {/* v1.63.0：描述移出卡片（改在卡片下方渲染），保留 15px 占位以稳定水平卡片高度 */}
-          <div className="h-[15px]" aria-hidden="true" />
+          {/* v1.64.1：卡片内不再保留描述占位（原 15px 空行）——卡片高度回落到内容自适应，
+              描述只在卡片下方那一层（descBelow）显示 */}
         </div>
         {!editMode && url && (
           <ExternalLink size={12} className="absolute top-2 right-2 text-slate-300 opacity-0 group-hover:opacity-100 transition-opacity" />
@@ -342,9 +342,8 @@ function AppCard({
         {embedFrame || iconBlock}
       </span>
       <span className="text-[13px] font-medium truncate w-full text-center relative" style={{ color: titleColor }}>{app.name}</span>
-      {/* v1.63.0：描述不再渲染在卡片内（默认隐藏），固定保留 15px 占位使名称位置与改造前一致；
-          开启「描述显隐」后由卡片下方那一层（descBelow）承接，单行显示在卡片占位之外 */}
-      <span className="h-[15px] relative" aria-hidden="true" />
+      {/* v1.64.1：卡片内描述占位（原 15px 空行）已移除 —— 名称直接贴卡片底部内边距，
+          图标区（flex-1）吃掉释放的高度；描述只在卡片下方的 descBelow 层显示 */}
       {!editMode && url && (
         <ExternalLink
           size={12}

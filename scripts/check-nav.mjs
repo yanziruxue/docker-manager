@@ -569,6 +569,27 @@ ok("★ v1.63.0 卡片内不再渲染描述，描述单行显示在卡片占位�
   board.includes("showCardDesc={showCardDesc}") &&
   // 描述已移出卡片：卡片内不应再有 whitespace-pre-line（原多行描述容器）
   !board.includes("whitespace-pre-line"));
+// ── v1.64.1 描述显隐本机持久化 + 卡片内占位移除 ──
+ok("★ v1.64.1 描述显隐改「本地即时真源 + 服务端镜像」：刷新/断网/点完即刷都不会恢复隐藏",
+  // 本地读写函数与键名
+  appSrc.includes('const NAV_DESC_STORAGE_KEY = "dmgr.navShowCardDesc";') &&
+  appSrc.includes("function readNavDescPref(): boolean | null {") &&
+  appSrc.includes("function writeNavDescPref(on: boolean): void {") &&
+  // 初值同步读本地（第一帧即恢复，不等 GET 往返）
+  appSrc.includes("useState<boolean>(() => readNavDescPref() === true)") &&
+  // 保存时先本地落盘 + 立即改 state，再异步镜像服务端
+  appSrc.includes("writeNavDescPref(s.showCardDesc);") &&
+  appSrc.includes("setNavShowCardDesc(s.showCardDesc);") &&
+  // 服务端返回（关闭时为删键）不得把本机偏好覆盖回隐藏 —— 渲染走合成视图
+  appSrc.includes("const navPageSettingsView = useMemo(") &&
+  appSrc.includes("navPageSettings={navPageSettingsView}") &&
+  // 初始化仅在本地无记录时采纳服务端镜像
+  appSrc.includes("if (readNavDescPref() === null && (navPageSettingsData as NavPageSettings | null)?.showCardDesc === true) {"));
+ok("★ v1.64.1 卡片内描述占位（15px 空行）已移除：名称直接贴卡片底部内边距",
+  !board.includes('className="h-[15px]"') &&
+  !board.includes('className="h-[15px] relative"') &&
+  // 描述层仍在（不能连 descBelow 一起删掉）
+  board.includes("{descBelow}"));
 ok("★ v1.62.0 卡片背景大小前后端贯通：类型 + 归一化白名单（60–100 默认 100）+ 弹窗滑块 + 应用到其他分区",
   typesSrc.includes("cardBgScale?: number;") &&
   navMod.includes("cardBgScale: num(z?.cardBgScale ?? g0?.cardBgScale, 60, 100, 100),") &&
@@ -598,10 +619,11 @@ ok("★ v1.61.1 网格布局卡片墙水平居中（外层 flex 居中 + 内层�
   board.includes('className="flex justify-center"') &&
   board.includes("width: GRID_COLS * cellW") &&
   board.includes('className="group/gsec w-full"'));
-ok("★ 名称 + 描述钉在卡片底部（无描述时占位对齐；v1.54.0 内容层 relative 置于背景层上）",
+ok("★ 名称钉在卡片底部（v1.64.1 移除描述占位后不再需要 15px 空行对齐）",
   // v1.62.1：文字去掉 px-1 —— 与背景板的间隔改由卡片 padding 统一承担（恒 BAR_BG_GAP）
   board.includes('<span className="text-[13px] font-medium truncate w-full text-center relative"') &&
-  board.includes('<span className="h-[15px] relative" aria-hidden="true" />'));
+  // v1.64.1：描述占位已删，卡片内不再有 h-[15px] 空行
+  !board.includes('h-[15px]'));
 ok("★ v1.52.20 编辑弹窗「分区→分组」两级联动保留（changeZone 回落首分组）",
   appModal.includes('setGroupId(z?.groups?.[0]?.id || "");'));
 
