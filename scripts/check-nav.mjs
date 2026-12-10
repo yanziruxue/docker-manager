@@ -518,8 +518,28 @@ ok("★ v1.61.0 图标默认 48 / 滑块上限 200（前端与服务端 clamp �
   navMod.includes("num(z?.iconSize ?? g0?.iconSize, 16, 200, 48)"));
 ok("★ v1.61.0 竖排卡片定高 = 卡宽 × 1.067（FlatNas 120:128；v1.54.0 网格模式 cardHeight 覆盖），图标区 flex-1 居中",
   board.includes("const cardH = cardHeight ?? Math.round(cardSize * 1.067);") &&
-  board.includes("style={{ width: cardSize, height: cardH }}") &&
+  board.includes("style={{ width: cardSize, height: cardH, padding:") &&
   board.includes('className="flex-1 min-h-0 w-full flex items-center justify-center relative"'));
+// v1.62.0 卡片背景大小（cardBgScale %）——背景板独立于卡片占位收缩
+ok("★ v1.62.0 卡片背景板 cardBgScale：背景从按钮本体剥离到 .nav-card-bg（inset 百分比收缩，60–100 clamp）",
+  board.includes("const bgScale = Math.min(100, Math.max(60, Math.round(cardBgScale ?? 100)));") &&
+  board.includes("const bgInset = (100 - bgScale) / 2;") &&
+  board.includes("nav-card-bg absolute pointer-events-none rounded-2xl overflow-hidden") &&
+  board.includes('style={{ inset: `${bgInset}%` }}') &&
+  board.includes("cardBgScale={cardBgScale}") &&
+  // hover 反馈改挂在背景板上（group-hover 前缀），按钮本体只保留位移
+  board.includes("solid: \"bg-white/95 border border-white shadow-sm group-hover:shadow-lg\",") &&
+  board.includes("solid: \"hover:-translate-y-0.5\","));
+ok("★ v1.62.0 卡片背景大小前后端贯通：类型 + 归一化白名单（60–100 默认 100）+ 弹窗滑块 + 应用到其他分区",
+  typesSrc.includes("cardBgScale?: number;") &&
+  navMod.includes("cardBgScale: num(z?.cardBgScale ?? g0?.cardBgScale, 60, 100, 100),") &&
+  gs.includes("cardBgScale: 100,") &&
+  gs.includes("label=\"卡片背景\"") &&
+  gs.includes("cardBgScale: v") &&
+  gs.includes("\"cardBgScale\", \"cardStyle\"") &&
+  gs.includes("iconSize, cardBgScale, cardStyle") &&
+  // 背景板收缩时内容同步内收，避免文字甩到板外
+  board.includes("padding: bgInset > 0 ? `calc(12px + ${bgInset}%)` : undefined"));
 ok("★ v1.61.0 照搬 FlatNas getLayoutConfig：无背景模式卡片宽/高/间距整体 ×0.6 收缩",
   board.includes('const isNoBg = cardStyle === "transparent" || cardStyle === "outline";') &&
   board.includes("const modeScale = isNoBg ? 0.6 : 1;") &&

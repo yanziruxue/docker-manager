@@ -55,13 +55,26 @@ function resolveCardUrl(
   return backups[0] || "";
 }
 
-/** 卡片样式预设（v1.51.9，参照 FlatNas 卡片外观）：背景/描边/阴影/透明度 */
+/**
+ * 卡片样式预设（v1.51.9，参照 FlatNas 卡片外观）：背景/描边/阴影/透明度
+ * v1.62.0：背景从卡片本体剥离到内层「背景板」，背景板尺寸可独立缩放（cardBgScale）——
+ * 因此 hover 反馈统一改为 group-hover: 前缀（由卡片本体的 group 触发）。
+ */
 const CARD_STYLE_CLS: Record<NavCardStyle, string> = {
-  solid: "bg-white/95 border border-white shadow-sm hover:shadow-lg hover:-translate-y-0.5",
-  glass: "bg-white/25 backdrop-blur-md border border-white/40 shadow-sm hover:bg-white/35",
-  flat: "bg-white/70 border-0 shadow-none hover:bg-white/85",
-  outline: "bg-transparent border border-white/70 shadow-none hover:bg-white/10",
-  transparent: "bg-transparent border-0 shadow-none hover:bg-white/10",
+  solid: "bg-white/95 border border-white shadow-sm group-hover:shadow-lg",
+  glass: "bg-white/25 backdrop-blur-md border border-white/40 shadow-sm group-hover:bg-white/35",
+  flat: "bg-white/70 border-0 shadow-none group-hover:bg-white/85",
+  outline: "bg-transparent border border-white/70 shadow-none group-hover:bg-white/10",
+  transparent: "bg-transparent border-0 shadow-none group-hover:bg-white/10",
+};
+
+/** 卡片整体位移（仍作用在按钮本体，避免背景缩小时只有背景板上下浮动） */
+const CARD_MOTION_CLS: Record<NavCardStyle, string> = {
+  solid: "hover:-translate-y-0.5",
+  glass: "",
+  flat: "",
+  outline: "",
+  transparent: "",
 };
 
 /** 图标形状（v1.51.9，与 FlatNas iconShape 枚举对齐）：仅作用于背景层，图标本体不被裁切 */
@@ -99,6 +112,7 @@ function AppCard({
   cardHeight,
   groupBg,
   hoverEffect,
+  cardBgScale,
 }: {
   app: NavAppItem;
   iconMap: Record<string, string>;
@@ -132,6 +146,11 @@ function AppCard({
   groupBg?: { bgImage?: string; bgBlur?: number; bgMask?: number };
   /** v1.58.0 卡片悬停效果四档（照搬 FlatNas hoverEffect）：scale=缩放（默认）/lift=上浮/glow=发光/none=无 */
   hoverEffect?: "none" | "scale" | "lift" | "glow";
+  /**
+   * v1.62.0 卡片背景大小（%）——背景板占卡片占位的百分比，60–100，默认 100（铺满）。
+   * 小于 100 时背景板按该比例向内收缩居中，卡片占位（网格/换行）不变：视觉上卡片变「小」但排版不乱。
+   */
+  cardBgScale?: number;
 }) {
   const src = resolveNavIconSrc(app.icon, iconMap, app.name);
   // v1.52.17：编辑态点击卡片任意位置直达编辑弹窗（即使无链接也可编辑）；浏览态保持原跳转行为
@@ -148,6 +167,10 @@ function AppCard({
   // 悬浮提示：第一行名称、第二行描述（长名称被截断时悬浮显示完整名+描述）；不再显示链接与备注（v1.51.19）
   const hoverTitle = `${app.name}${app.description ? "\n" + app.description : ""}`;
   const styleCls = CARD_STYLE_CLS[cardStyle] || CARD_STYLE_CLS.solid;
+  const motionCls = CARD_MOTION_CLS[cardStyle] || "";
+  // v1.62.0 卡片背景板尺寸：60–100（%），100 = 铺满卡片占位（与原视觉完全一致）
+  const bgScale = Math.min(100, Math.max(60, Math.round(cardBgScale ?? 100)));
+  const bgInset = (100 - bgScale) / 2;
   // v1.58.0 悬停效果四档（照搬 FlatNas GridPanel：scale-105 / -translate-y-1 / 0_0_15px 紫光晕 / 无）
   const hoverCls =
     hoverEffect === "none" ? ""
@@ -210,6 +233,27 @@ function AppCard({
   const hasCardBg = !!effBgImage;
   const bgMaskPct = Math.min(90, Math.max(0, effBgMask));
 
+  // ===== v1.62.0 卡片背景板：承载底色 / 描边 / 阴影 / 自定义背景图，尺寸独立于卡片占位 =====
+  // 背景板绝对定位 + inset 百分比收缩（60–100%），内容（图标/文字）仍按卡片占位排布。
+  // 100% 时 inset:0，与改造前逐像素一致。
+  const bgBoard = (
+    <span
+      className={`nav-card-bg absolute pointer-events-none rounded-2xl overflow-hidden ${styleCls}`}
+      style={{ inset: `${bgInset}%` }}
+      aria-hidden="true"
+    >
+      {hasCardBg && (
+        <>
+          <span
+            className="absolute inset-0"
+            style={{ backgroundImage: `url("${effBgImage}")`, backgroundSize: "cover", backgroundPosition: "center", filter: effBgBlur > 0 ? `blur(${effBgBlur}px)` : undefined }}
+          />
+          {bgMaskPct > 0 && <span className="absolute inset-0" style={{ background: `rgba(0,0,0,${bgMaskPct / 100})` }} />}
+        </>
+      )}
+    </span>
+  );
+
   if (layout === "horizontal") {
     return (
       <button
@@ -220,20 +264,10 @@ function AppCard({
         onContextMenu={onContextMenu}
         onDragStart={(e) => { if (onCardDragStart) { e.stopPropagation(); onCardDragStart(app.id, groupForDnd || ""); } }}
         onDragEnd={() => onCardDragEnd?.()}
-        className={`nav-card group relative flex items-center gap-3 px-4 py-3 rounded-2xl overflow-hidden ${styleCls} ${hoverCls} ${editMode ? "ring-2 ring-blue-400/50 cursor-move" : ""} transition-all disabled:opacity-50 disabled:cursor-not-allowed flex-shrink-0`}
-        style={{ width: cardSize + 56 }}
+        className={`nav-card group relative flex items-center gap-3 px-4 py-3 rounded-2xl ${motionCls} ${hoverCls} ${editMode ? "ring-2 ring-blue-400/50 cursor-move" : ""} transition-all disabled:opacity-50 disabled:cursor-not-allowed flex-shrink-0`}
+        style={{ width: cardSize + 56, padding: bgInset > 0 ? `calc(12px + ${bgInset}%) calc(16px + ${bgInset}%)` : undefined }}
       >
-      {/* v1.54.0 卡片自定义背景层（模糊 + 遮罩）；后续兄弟节点均 relative 置于其上 */}
-      {hasCardBg && (
-        <>
-          <span
-            className="absolute inset-0"
-            style={{ backgroundImage: `url("${effBgImage}")`, backgroundSize: "cover", backgroundPosition: "center", filter: effBgBlur > 0 ? `blur(${effBgBlur}px)` : undefined }}
-            aria-hidden="true"
-          />
-          {bgMaskPct > 0 && <span className="absolute inset-0" style={{ background: `rgba(0,0,0,${bgMaskPct / 100})` }} aria-hidden="true" />}
-        </>
-      )}
+      {bgBoard}
         {iconBlock}
         <div className="min-w-0 flex-1 relative">
           <div className="text-[13px] font-medium truncate" style={{ color: titleColor }}>{app.name}</div>
@@ -249,7 +283,9 @@ function AppCard({
   // v1.52.20：竖排卡片定高 = 卡宽 × 1.25；图标区占卡片约 2/3（flex-1 居中），
   // 名称 + 描述钉在底部 ⇒ 图标视觉中心位于卡片中心偏上，比例合理美观
   // v1.54.0 网格模式：cardHeight 覆盖（跨格高度）
-  // v1.61.0：竖排卡高对齐 FlatNas (128/120 ≈ 1.067)；原 1.25 偏瘦长
+  // v1.62.0：竖排卡高对齐 FlatNas (128/120 ≈ 1.067)；原 1.25 偏瘦长
+  // 背景板收缩时（bgInset > 0）内容同步内收：padding = 基础 12px + 收缩量，
+  // 保证图标与文字始终落在背景板内；100% 时 style 不设 padding，沿用 p-3 原样
   const cardH = cardHeight ?? Math.round(cardSize * 1.067);
   return (
       <button
@@ -260,20 +296,10 @@ function AppCard({
         onContextMenu={onContextMenu}
         onDragStart={(e) => { if (onCardDragStart) { e.stopPropagation(); onCardDragStart(app.id, groupForDnd || ""); } }}
         onDragEnd={() => onCardDragEnd?.()}
-        className={`nav-card group relative flex flex-col items-center p-3 rounded-2xl overflow-hidden ${styleCls} ${hoverCls} ${editMode ? "ring-2 ring-blue-400/50 cursor-move" : ""} transition-all disabled:opacity-50 disabled:cursor-not-allowed flex-shrink-0`}
-      style={{ width: cardSize, height: cardH }}
+        className={`nav-card group relative flex flex-col items-center p-3 rounded-2xl ${motionCls} ${hoverCls} ${editMode ? "ring-2 ring-blue-400/50 cursor-move" : ""} transition-all disabled:opacity-50 disabled:cursor-not-allowed flex-shrink-0`}
+      style={{ width: cardSize, height: cardH, padding: bgInset > 0 ? `calc(12px + ${bgInset}%)` : undefined }}
     >
-      {/* v1.54.0 卡片自定义背景层（模糊 + 遮罩） */}
-      {hasCardBg && (
-        <>
-          <span
-            className="absolute inset-0"
-            style={{ backgroundImage: `url("${effBgImage}")`, backgroundSize: "cover", backgroundPosition: "center", filter: effBgBlur > 0 ? `blur(${effBgBlur}px)` : undefined }}
-            aria-hidden="true"
-          />
-          {bgMaskPct > 0 && <span className="absolute inset-0" style={{ background: `rgba(0,0,0,${bgMaskPct / 100})` }} aria-hidden="true" />}
-        </>
-      )}
+      {bgBoard}
       {/* 图标区：占据名称之上的全部剩余空间（约卡片 2/3），图标在其中水平垂直居中；
           v1.54.0 iframe 卡片（#14）：图标区替换为 <iframe sandbox> 网页嵌入 */}
       <span className="flex-1 min-h-0 w-full flex items-center justify-center relative">
@@ -371,6 +397,8 @@ export function NavBoard({
   // v1.51.9：分组卡片样式 / 图标形状（参照 FlatNas），缺省回落与 v1.51.8 视觉一致
   const cardStyle: NavCardStyle = zoneCfg?.cardStyle || "solid";
   const iconShape: NavIconShape = zoneCfg?.iconShape || "rounded";
+  // v1.62.0：卡片背景板大小（%，60–100，默认 100 = 铺满）；不影响卡片占位与网格
+  const cardBgScale = zoneCfg?.cardBgScale ?? 100;
 
   // ===== v1.61.0 照搬 FlatNas getLayoutConfig：无背景模式整体收缩 0.6 =====
   // FlatNas 语义：showCardBackground=false（等价本项目的 transparent / outline 样式）时，
@@ -558,6 +586,7 @@ export function NavBoard({
                   iconShape={iconShape}
                   groupBg={groupBg}
                   hoverEffect={hoverEffect}
+                  cardBgScale={cardBgScale}
                   editMode={!!editMode}
                   onEditApp={onEditApp}
                 />
@@ -600,6 +629,7 @@ export function NavBoard({
                 cardStyle={cardStyle}
                 iconShape={iconShape}
                 groupBg={groupBg}
+                cardBgScale={cardBgScale}
                 groupForDnd={cardGroupId}
                 draggableCard={!!editMode && !!onCardDragStart}
                 onCardDragStart={onCardDragStart}

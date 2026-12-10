@@ -263,7 +263,8 @@ ok("NavPage Empire 主题照搬 GridPanel（径向黑底 + 金十字纹理 + .na
   navPageSrc.includes(".empire-theme .nav-card") &&
   navPageSrc.includes("0 0 10px rgba(255,215,0,0.2)") &&
   // 负向锚点：样式块内必须保留卡片黑底强制（防止注入式禁用静默通过）
-  navPageSrc.includes(".empire-theme .nav-card { background-color: #000 !important;"));
+  // v1.62.0：卡片背景移到内层 .nav-card-bg 背景板，黑金底必须同样作用于它
+  navPageSrc.includes(".empire-theme .nav-card-bg { background-color: #000 !important;"));
 ok("移动端壁纸双端独立（桌面层 hidden md:block + 移动层 md:hidden + 独立模糊）",
   (navPageSrc.match(/mobileBg \? "hidden md:block" : ""/g) || []).length >= 2 &&
   navPageSrc.includes("md:hidden bg-cover bg-center") &&

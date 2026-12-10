@@ -131,6 +131,8 @@ function zoneAppearanceFromRaw(z: any): Record<string, unknown> {
     gridGap: num(z?.gridGap ?? g0?.gridGap, 0, 60, 24),
     // v1.61.0：图标默认 48（对齐 FlatNas appConfig.iconSize；原 2/3 比例 80 偏大）
     iconSize: num(z?.iconSize ?? g0?.iconSize, 16, 200, 48),
+    // v1.62.0：卡片背景板大小 %（60–100，默认 100=铺满）——本项目扩展字段
+    cardBgScale: num(z?.cardBgScale ?? g0?.cardBgScale, 60, 100, 100),
     cardStyle: pick(z?.cardStyle ?? g0?.cardStyle, CARD_STYLES, "solid"),
     iconShape: pick(z?.iconShape ?? g0?.iconShape, ICON_SHAPES, "rounded"),
     // v1.52.4：分区级间距（0–120），旧数据缺字段回落为改动前的视觉值

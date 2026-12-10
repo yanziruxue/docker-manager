@@ -978,6 +978,12 @@ export interface NavZone {
   gridGap?: number;
   /** 图标尺寸 px（v1.52.3，参照 FlatNas iconSize，默认 48） */
   iconSize?: number;
+  /**
+   * 卡片背景大小 %（v1.62.0，本项目对 FlatNas 的扩展，60–100，默认 100）。
+   * 背景板（白底/描边/阴影/自定义背景图）占卡片占位的百分比：小于 100 时向内收缩居中，
+   * 卡片占位（网格格宽 / 换行间距）不变 —— 用于在同一网格密度下把卡片视觉做「小」。
+   */
+  cardBgScale?: number;
   /** 卡片样式预设（v1.52.3，参照 FlatNas）：默认 solid=白底实色卡片 */
   cardStyle?: NavCardStyle;
   /** 图标形状（v1.52.3，参照 FlatNas iconShape）：默认 rounded=圆角矩形 */

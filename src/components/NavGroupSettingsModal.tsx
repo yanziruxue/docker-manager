@@ -54,6 +54,8 @@ const DEFAULT_APPEARANCE = {
   gridGap: 24,
   // v1.61.0：对齐 FlatNas —— 图标 = 卡片 × 0.4（120 → 48），卡片高 = 卡宽 × 1.067
   iconSize: 48,
+  // v1.62.0：卡片背景板占卡片占位的百分比（100 = 铺满，与改造前一致）
+  cardBgScale: 100,
   cardStyle: "solid" as NavCardStyle,
   iconShape: "rounded" as NavIconShape,
   // v1.52.4：分区级间距（与改动前视觉一致：标签条 20 / 标题下 20 / 组间 32）
@@ -276,7 +278,7 @@ export function NavGroupSettingsModal({
 
   // v1.55.0：「已自定义」徽章（照搬 FlatNas）——任一外观字段偏离全局默认即视为已自定义
   const APPEARANCE_KEYS = [
-    "cardLayout", "cardSize", "gridGap", "iconSize", "cardStyle", "iconShape",
+    "cardLayout", "cardSize", "gridGap", "iconSize", "cardBgScale", "cardStyle", "iconShape",
     "zoneFirstGroupGap", "groupCardGapTop", "groupCardGapBottom",
   ] as const;
   const isCustomized = activeZone
@@ -289,8 +291,8 @@ export function NavGroupSettingsModal({
   // 不动名称 / 分组 / 项目；实时预览、保存才落盘、取消恢复。
   const applyAppearanceTo = (targetZoneId: string | null) => {
     if (!activeZone) return;
-    const { cardLayout, cardSize, gridGap, iconSize, cardStyle, iconShape, zoneFirstGroupGap, groupCardGapTop, groupCardGapBottom } = activeZone;
-    const appearance = { cardLayout, cardSize, gridGap, iconSize, cardStyle, iconShape, zoneFirstGroupGap, groupCardGapTop, groupCardGapBottom };
+    const { cardLayout, cardSize, gridGap, iconSize, cardBgScale, cardStyle, iconShape, zoneFirstGroupGap, groupCardGapTop, groupCardGapBottom } = activeZone;
+    const appearance = { cardLayout, cardSize, gridGap, iconSize, cardBgScale, cardStyle, iconShape, zoneFirstGroupGap, groupCardGapTop, groupCardGapBottom };
     setDraft((prev) =>
       prev.map((z) => {
         if (z.id === activeZone.id) return z;
@@ -724,7 +726,7 @@ export function NavGroupSettingsModal({
                 </section>
 
                 <section className="rounded-xl border border-slate-100 bg-slate-50/60 p-3 space-y-2.5">
-                  <p className="text-xs font-medium text-slate-600">📐 布局与间距（卡片间距 / 大小 / 图标）</p>
+                  <p className="text-xs font-medium text-slate-600">📐 布局与间距（卡片间距 / 大小 / 图标 / 背景）</p>
                   <SliderRow
                     label="卡片间距"
                     value={activeZone.gridGap ?? 24}
@@ -750,6 +752,16 @@ export function NavGroupSettingsModal({
                     unit="px"
                     onChange={(v) => patchZone({ iconSize: v })}
                   />
+                  <SliderRow
+                    label="卡片背景"
+                    value={activeZone.cardBgScale ?? 100}
+                    min={60}
+                    max={100}
+                    unit="%"
+                    // v1.62.0：背景板相对卡片占位的百分比——只缩背景、不动网格占位
+                    onChange={(v) => patchZone({ cardBgScale: v })}
+                  />
+                  <p className="text-[11px] text-slate-400">「卡片背景」= 白底/描边/阴影那块背景板占卡片的比例：100% 铺满，调小后背景向内收缩、卡片间距与网格占位保持不变</p>
                 </section>
 
                 {/* v1.52.4：分区级间距——首组距分区（仅第一个分组）+ 标题/卡片上下间距（全部分组） */}

@@ -494,7 +494,7 @@ export function NavPage({ navZones, onSaveNavZones, containers, navPageSettings,
         <style>{`
 .empire-theme { color: #ffd700; }
 .empire-theme .text-slate-800, .empire-theme .text-slate-700, .empire-theme .text-slate-600, .empire-theme .text-slate-500 { color: #ffd700 !important; }
-.empire-theme .nav-card { background-color: #000 !important; border: 1px solid rgba(255,215,0,0.6) !important; box-shadow: inset 0 0 20px rgba(0,0,0,0.8), 0 0 10px rgba(255,215,0,0.2) !important; background-image: url("${empirePattern}"), radial-gradient(circle at 50% 50%, #2a2a2a, #000000) !important; }
+.empire-theme .nav-card, .empire-theme .nav-card-bg { background-color: #000 !important; border: 1px solid rgba(255,215,0,0.6) !important; box-shadow: inset 0 0 20px rgba(0,0,0,0.8), 0 0 10px rgba(255,215,0,0.2) !important; background-image: url("${empirePattern}"), radial-gradient(circle at 50% 50%, #2a2a2a, #000000) !important; }
 .empire-theme .nav-card .text-slate-400 { color: rgba(255,215,0,0.7) !important; }
 `}</style>
       )}
