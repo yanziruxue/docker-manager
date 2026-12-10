@@ -18,6 +18,57 @@
 
 ---
 
+## v1.65.1 — 2026-12-10（**main 分支 · 构建中**）
+
+**卡片描述文字自动跟随背景亮度（含 v1.65.0 顶栏自动收起；本版构建覆盖 v1.65.0 产物）**
+
+**已完成**
+- 原因：`showCardDesc` 的描述文字固定在卡片**之外**、页面背景之上，原来写死 `text-slate-400`——浅灰字贴在深色壁纸上几乎看不见；反过来全改白字，在默认浅色渐变/纯色白底上又发灰。
+- 新增 `src/utils/bgContrast.ts`：
+  - `relLuminance(r,g,b)`：WCAG 2.x 相对亮度（sRGB 线性化）；
+  - `hexLuminance(hex)`：`#RGB` / `#RRGGBB` 纯色亮度，非法值返回 null；
+  - `imageLuminance(url)`：壁纸绘制到 24×24 离屏 canvas 取平均亮度，跳过透明像素，5s 超时 + 跨域污染/加载失败回落 `null`（不抛不卡）。
+- `src/pages/NavPage.tsx`：按渲染层同序取「当前真正生效的背景」——移动端壁纸（`<768px`，含 `matchMedia` 变化监听）> 轮播当前帧 / 单图壁纸 > 纯色 > 主题渐变（暗色主题 0.06 / 默认渐变 0.82）；壁纸采样失败按 0.55 兜底；叠加白昼遮罩：`descOnDark = bgBaseLum * (1 - maskPct/100) < 0.5`，下传 `descOnDark`。
+- `src/components/NavBoard.tsx`：`descOnDark` 透传到 2 个 `AppCard` 调用点；描述文字改为内联配色——深底 `rgba(255,255,255,0.95)` + 黑色双向投影；浅底 `#475569` + 白色双向投影（中间调/复杂壁纸也能分离出字形）。
+- `scripts/check-nav-flatnas.mjs`：新增 2 条断言（亮度工具 + 遮罩阈值 / 下传链路 + 双向投影）+ 1 条负向注入（`descOnDark` 恒 false 应被检出）；69 → **72 PASS**。
+- 验证：
+  - 静态：`tsc --noEmit` exit 0；`check-nav-flatnas` **72 PASS**（含 11 条负向全检出）；`check-nav` 301 ok、`check-nav-widgets` 36 PASS。
+  - 产物：二进制 131,009,728 B，SHA-256 `3aaa40260d595fad…e254aef8`；zip 43,306,727 B（`afedeb5c…ce5c55f0`）/ deb 43,025,814 B（`f1bbe520…0315344c6`）内二进制与产物 SHA **三方一致**；ELF `7f454c46` + e_machine=62；blob 6,085,145 B；版本锚点 `"1.65.1"` ×2；`dist/` 2 个前端文件 base64 与 `bundle.js` 内嵌**逐字节一致**（二进制前缀 HIT，产物内 `(…??.62…)*(1-ot/100)<.5` / `descOnDark` / `rgba(255,255,255,0.95)` / `topBarAutoHide` 均在位）。
+
+**未完成 / 已知限制**
+- 跨域壁纸（非 `/api/nav-assets`）若未返回 CORS 头，canvas 取不到像素 → 回落 0.55 经验值，靠双向投影兜底，不保证极端纯黑/纯白远程图的最佳对比。
+- 采样是整图平均亮度：半黑半白的拼接壁纸仍可能出现局部低对比（投影已缓解）；若要更准需按文字实际落点分区采样。
+- 仅作用于「卡片下方描述」；卡片标题仍是卡片底色上的 `titleColor`（transparent/outline 样式在深色壁纸上的标题对比度未动）。
+
+**下一步**
+- 若反馈需要，可把同一套亮度判定扩展到 transparent/outline 卡片标题与分组标题（当前分组标题固定白色）。
+
+## v1.65.0 — 2026-12-10（**main 分支 · 构建中**）
+
+**导航页顶栏自动收起（向上隐藏，触顶滑出）**
+
+**已完成**
+- 原因：导航页是「当主页用」的全屏卡片墙，顶部应用顶栏（导航 / 仪表盘 / 容器管理 / 堆栈管理…）常驻占用 56px，且与导航页自身顶栏（分区标签条 + 编辑/＋/设置/描述显隐）叠成两层工具条，视觉与纵向空间都浪费。
+- `src/App.tsx`：把 `<TopBar>` 抽成 `topBarNode` 变量；导航页且开关开启时挂进 `fixed inset-x-0 top-0 z-[700]` 覆盖层，收起态 `-translate-y-full`（`transition-transform duration-300`）整体上移离场、页面铺满；滑出态 `translate-y-0 shadow-lg` 浮在内容之上（**不推挤布局**，避免整页抖动）。
+  - 交互：`window.mousemove` —— 光标进入页面最上方 8px 立即滑出；离开顶栏（>64px）后 900ms 自动收回（顶栏内 8–64px 区间不启动定时器，防在顶栏内移动就闪回）；切页/回到导航页时一律先收起。
+  - 收起态顶部中央留 40×6 半透明小把手（`z-[701]`），悬停 / 点击展开——移动端无 hover，靠它进入顶栏；展开后点内容区（`main` 的 `onClickCapture`）立即收起。
+  - 键盘可达：`onFocusCapture` 让 Tab 落到顶栏按钮时同样滑出（收起态元素仍在 DOM，只是移出视口）。
+- `src/components/NavPageSettingsModal.tsx`：外观与背景 → 视觉样式新增「顶栏自动收起」开关（默认开），文案说明触顶滑出 / 移开收回 / 仅导航页生效；`topBarAutoHide` 同步进 `draft`（★铁律：不进 draft 会被保存流程重置）。
+- `src/types.ts`：`NavPageSettings.topBarAutoHide?: boolean`。
+- `server/nav-page-settings.ts`：白名单 `if (o.topBarAutoHide === false) out.topBarAutoHide = false;` —— 默认开 ⇒ 只显式关才落键，前端按 `!== false` 判定（防缺失字段被强制关）。
+- `scripts/check-nav-flatnas.mjs`：新增 3 条断言（types+服务端白名单 / 弹窗 draft+开关 / App fixed 覆盖层+离场 class+触顶逻辑）+ 1 条负向注入（把离场 class 换成 `translate-y-0` 应被检出）；65 → **69 PASS**。
+- 验证：
+  - 静态：双 `tsc --noEmit` 均 exit 0；`check-nav-flatnas` **69 PASS**、`check-nav` **301 ok**、`check-nav-widgets` **36 PASS**。
+  - 产物：二进制 131,009,728 B，SHA-256 `27969134a24c914d…53b81b`；zip 43,305,339 B（`9e2ad829…`）/ deb 43,024,640 B（`ca512222…`）内二进制与产物 SHA **三方一致**；ELF `7f454c46` + e_machine=62；blob 6,082,821 B；版本锚点 `"1.65.0"` ×2；`dist/` 2 个前端文件 base64 与 `bundle.js` 内嵌**逐字节一致**（二进制内前缀 HIT，`translate-y-full` / `topBarAutoHide` / `clientY<=8` 均在位）。
+
+**未完成 / 已知限制**
+- 顶栏为覆盖式而非推挤式：滑出期间会短暂遮住导航页自身的顶部标签条/工具条（鼠标离开 ~1.2s 后自动让位）；这是为避免整页布局抖动做的取舍。
+- 收起态顶栏仍在 DOM 中（仅移出视口），靠 `onFocusCapture` 兜键盘焦点；未使用 `inert`，极端情况下 Tab 顺序仍会经过它（落焦即滑出，不会不可见地误操作）。
+- 触顶热区 8px 对超高 DPI 触控板偏敏感，若误触发可把「顶栏自动收起」关掉（回到 v1.64.x 常驻形态）。
+
+**下一步**
+- 视反馈决定是否把「触顶热区高度 / 自动收回延时」也开放成导航页设置项；若需要「上滑手势展开」，再补 touch 手势。
+
 ## v1.64.5 — 2026-12-10（**main 分支 · 构建中**）
 
 **顶部搜索栏归入「小组件」分类（分类从 6 收敛为 5）**

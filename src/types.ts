@@ -1112,6 +1112,11 @@ export interface NavPageSettings {
    * 导航页改为左右分栏：左栏小组件 / 右栏卡片书签，比例在页面设置里可调。
    */
   widgetColRatio?: number;
+  /**
+   * v1.65.0 导航页顶栏自动收起（默认开）：进入导航页时顶部应用顶栏（导航/容器管理/…）
+   * 向上收起，整页铺满；鼠标触顶或点顶部小把手滑出，移开自动收回。仅对导航页生效。
+   */
+  topBarAutoHide?: boolean;
   /** 环境天气效果 */
   weather?: NavWeather;
   /** 白昼模式 */

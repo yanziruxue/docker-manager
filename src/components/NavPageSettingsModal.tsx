@@ -162,6 +162,8 @@ export function NavPageSettingsModal({
     showCardDesc: initial.showCardDesc ?? false,
     // v1.64.0：左右分栏比例（左侧小组件栏宽度 %）—— 同样必须进 draft，否则保存时被重置为默认 33
     widgetColRatio: initial.widgetColRatio ?? 33,
+    // v1.65.0：顶栏自动收起（默认开）—— 必须进 draft，否则「打开导航页设置 → 保存」会把它一并改写
+    topBarAutoHide: initial.topBarAutoHide ?? true,
   });
   const [uploading, setUploading] = useState(false);
   const [uploadErr, setUploadErr] = useState("");
@@ -446,6 +448,23 @@ export function NavPageSettingsModal({
               />
               <span className="text-[11px] text-slate-400">反转 = 分区标签条在右、工具条在左</span>
             </div>
+            {/* v1.65.0 导航页顶栏自动收起：进入导航页即向上隐藏，鼠标触顶 / 点顶部把手滑出 */}
+            <div className="flex items-center justify-between">
+              <span className="text-[12px] text-slate-500">顶栏自动收起</span>
+              <label className="flex items-center gap-1.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={draft.topBarAutoHide !== false}
+                  onChange={(e) => patch({ topBarAutoHide: e.target.checked })}
+                  className="accent-rose-500"
+                />
+                <span className="text-[12px] text-slate-500">导航页隐藏顶栏</span>
+              </label>
+            </div>
+            <p className="text-[11px] text-slate-400 leading-relaxed">
+              开启后进入导航页时，顶部应用顶栏（导航 / 容器管理 / 堆栈管理…）自动向上收起，整页铺满屏幕；
+              鼠标移到页面最上方或点顶部小把手即可滑出，移开鼠标约 1 秒后自动收回。其它页面不受影响。
+            </p>
             <p className="text-[11px] text-slate-400 leading-relaxed">
               默认渐变（无壁纸/纯色时）对齐 FlatNas：紫粉渐变 #a18cd1 → #fbc2eb；卡片悬停四档：缩放（默认）/ 上浮 / 发光 / 无。
             </p>

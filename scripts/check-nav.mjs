@@ -569,9 +569,10 @@ ok("★ v1.63.0 描述显隐前后端贯通：默认关 + 顶栏按钮切换 + �
   navPageSettingsSrv.includes("if (o.showCardDesc === true) out.showCardDesc = true;") &&
   // ★ 页面设置弹窗保存的是白名单最小集 draft，漏这一行 ⇒ 保存页面设置会把描述开关重置掉
   navSettingsModal.includes("showCardDesc: initial.showCardDesc ?? false,"));
-ok("★ v1.63.0 卡片内不再渲染描述，描述单行显示在卡片占位之外的正下方（absolute top-full，默认隐藏）",
+ok("★ v1.63.0 卡片内不再渲染描述，描述单行显示在卡片占位之外的正下方（absolute top-full，默认隐藏；v1.65.1 文字颜色随背景亮度内联）",
   board.includes("const descBelow = showCardDesc && subtitle ? (") &&
-  board.includes('className="absolute left-0 right-0 top-full mt-[3px] text-[11px] text-slate-400 text-center truncate pointer-events-none"') &&
+  board.includes('className="absolute left-0 right-0 top-full mt-[3px] text-[11px] text-center truncate pointer-events-none"') &&
+  board.includes("color: descOnDark ?") &&
   board.includes("showCardDesc={showCardDesc}") &&
   // 描述已移出卡片：卡片内不应再有 whitespace-pre-line（原多行描述容器）
   !board.includes("whitespace-pre-line"));

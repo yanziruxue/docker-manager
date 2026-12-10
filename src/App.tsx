@@ -150,6 +150,46 @@ export default function App() {
   // 卡片描述显隐（v1.64.1）：本机偏好单独成 state —— 同步从 localStorage 取初值，
   // 刷新后第一帧即恢复用户上次选择，不等服务端 GET 往返（原实现要等网络，慢/失败就「恢复隐藏」）
   const [navShowCardDesc, setNavShowCardDesc] = useState<boolean>(() => readNavDescPref() === true);
+  // v1.65.0 导航页顶栏自动收起：仅导航页生效，受「导航页设置 → 外观与背景」开关控制（默认开）。
+  // 顶栏以 fixed 覆盖层呈现——收起时整体上移离场、页面铺满，滑出时覆盖在内容之上（不推挤布局）。
+  const navTopBarAutoHide = page === "navigation" && navPageSettings.topBarAutoHide !== false;
+  const [topBarRevealed, setTopBarRevealed] = useState(false);
+  const topBarHideTimer = useRef<number | null>(null);
+  // 进入导航页 / 切页一律先收起（每次回到导航页都是满屏状态）
+  useEffect(() => {
+    setTopBarRevealed(false);
+  }, [page, navTopBarAutoHide]);
+  // 触顶滑出 / 移开收回：鼠标进入页面最上方 8px 即展开；离开顶栏（56px）下方约 900ms 后收回。
+  // 顶栏内的 8–56px 区间不启动收回定时器（否则在顶栏内移动就闪回）。
+  useEffect(() => {
+    if (!navTopBarAutoHide) return;
+    const clearHide = () => {
+      if (topBarHideTimer.current !== null) {
+        window.clearTimeout(topBarHideTimer.current);
+        topBarHideTimer.current = null;
+      }
+    };
+    const onMove = (e: MouseEvent) => {
+      if (e.clientY <= 8) {
+        clearHide();
+        setTopBarRevealed(true);
+      } else if (e.clientY > 64) {
+        if (topBarHideTimer.current === null) {
+          topBarHideTimer.current = window.setTimeout(() => {
+            topBarHideTimer.current = null;
+            setTopBarRevealed(false);
+          }, 900);
+        }
+      } else {
+        clearHide();
+      }
+    };
+    window.addEventListener("mousemove", onMove);
+    return () => {
+      window.removeEventListener("mousemove", onMove);
+      clearHide();
+    };
+  }, [navTopBarAutoHide]);
   const [dataLoading, setDataLoading] = useState(false);
   const [dataError, setDataError] = useState<string | null>(null);
   const [checkingUpdates, setCheckingUpdates] = useState(false);
@@ -1003,26 +1043,61 @@ export default function App() {
   }
 
   // v1.47.0：左侧边栏移除，导航迁至顶部 TopBar——布局改为纵向（顶栏在上、内容区在下），左侧空间全部让给内容
+  // 顶栏节点抽成变量：导航页自动收起时同一节点挂到 fixed 覆盖层里（v1.65.0）
+  const topBarNode = (
+    <TopBar
+      activePage={page}
+      onNavigate={handleNavigate}
+      stats={stats}
+      engineName={activeEngine?.name}
+      engineStatus={activeEngine?.status}
+      dockerVersion={activeEngine?.dockerVersion}
+      updateAvailable={appUpdateAvailable}
+      appVersion={runtimeVersion}
+      hiddenPages={settings?.modal?.hiddenPages || []}
+      onRefresh={() => activeEngineId && loadEngineData(activeEngineId)}
+      refreshing={dataLoading}
+      unreadCount={unreadCount}
+      user={me}
+      onLogout={handleLogout}
+    />
+  );
   return (
     <div className="relative flex flex-col h-screen bg-slate-50 overflow-hidden">
-      <TopBar
-        activePage={page}
-        onNavigate={handleNavigate}
-        stats={stats}
-        engineName={activeEngine?.name}
-        engineStatus={activeEngine?.status}
-        dockerVersion={activeEngine?.dockerVersion}
-        updateAvailable={appUpdateAvailable}
-        appVersion={runtimeVersion}
-        hiddenPages={settings?.modal?.hiddenPages || []}
-        onRefresh={() => activeEngineId && loadEngineData(activeEngineId)}
-        refreshing={dataLoading}
-        unreadCount={unreadCount}
-        user={me}
-        onLogout={handleLogout}
-      />
+      {/* v1.65.0 导航页顶栏自动收起（默认开，可在导航页设置 → 外观与背景关闭）：
+          fixed 覆盖层 + translate-y-full 离场——收起时整页铺满，触顶滑出时浮在内容上方 */}
+      {navTopBarAutoHide ? (
+        <div
+          className={`fixed inset-x-0 top-0 z-[700] transition-transform duration-300 ease-out ${
+            topBarRevealed ? "translate-y-0 shadow-lg" : "-translate-y-full"
+          }`}
+          // 键盘 Tab 落到顶栏按钮时同样滑出（收起态元素仍在 DOM 里，只是移出视口）
+          onFocusCapture={() => setTopBarRevealed(true)}
+        >
+          {topBarNode}
+        </div>
+      ) : (
+        topBarNode
+      )}
+      {/* 收起态顶部小把手：鼠标悬停 / 点击展开（移动端无 hover，靠它进入顶栏） */}
+      {navTopBarAutoHide && !topBarRevealed && (
+        <button
+          type="button"
+          onClick={() => setTopBarRevealed(true)}
+          onMouseEnter={() => setTopBarRevealed(true)}
+          className="fixed top-0 left-1/2 -translate-x-1/2 z-[701] w-20 h-4 flex items-start justify-center group cursor-pointer"
+          title="展开顶栏（导航 / 容器管理 / 堆栈管理…）"
+          aria-label="展开顶栏"
+        >
+          <span className="w-10 h-1.5 rounded-b-full bg-white/55 shadow-sm backdrop-blur-sm transition-colors group-hover:bg-white/90" />
+        </button>
+      )}
       <div className="flex-1 flex flex-col min-w-0 min-h-0">
-        <main className="flex-1 min-h-0 overflow-y-auto">
+        <main
+          className="flex-1 min-h-0 overflow-y-auto"
+          // 顶栏展开时点内容区即收起（移动端无 mousemove，靠这条退出顶栏）
+          onClickCapture={navTopBarAutoHide && topBarRevealed ? () => setTopBarRevealed(false) : undefined}
+        >
           {page === "dashboard" && (
             <Dashboard
               containers={containers}

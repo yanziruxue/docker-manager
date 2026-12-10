@@ -121,6 +121,7 @@ function AppCard({
   hoverEffect,
   cardBgScale,
   showCardDesc,
+  descOnDark,
 }: {
   app: NavAppItem;
   iconMap: Record<string, string>;
@@ -164,6 +165,11 @@ function AppCard({
    * 开启后卡片内不再渲染描述，描述单行显示在卡片占位之外的**下方**（absolute top-full）。
    */
   showCardDesc?: boolean;
+  /**
+   * v1.65.1 卡片下方描述的文字配色：true = 背景偏暗 ⇒ 浅色字 + 黑色投影；
+   * false = 背景偏亮 ⇒ 深色字 + 白色投影。背景亮度由 NavPage 采样后下传（见 utils/bgContrast）。
+   */
+  descOnDark?: boolean;
 }) {
   const src = resolveNavIconSrc(app.icon, iconMap, app.name);
   // v1.52.17：编辑态点击卡片任意位置直达编辑弹窗（即使无链接也可编辑）；浏览态保持原跳转行为
@@ -185,7 +191,15 @@ function AppCard({
    */
   const descBelow = showCardDesc && subtitle ? (
     <span
-      className="absolute left-0 right-0 top-full mt-[3px] text-[11px] text-slate-400 text-center truncate pointer-events-none"
+      className="absolute left-0 right-0 top-full mt-[3px] text-[11px] text-center truncate pointer-events-none"
+      // v1.65.1：文字颜色跟随背景亮度（descOnDark=true 深底浅字，否则浅底深字），
+      // 双向 text-shadow 兜住中间调/复杂壁纸，保证任意背景下都能看清
+      style={{
+        color: descOnDark ? "rgba(255,255,255,0.95)" : "#475569",
+        textShadow: descOnDark
+          ? "0 1px 3px rgba(0,0,0,0.75), 0 0 6px rgba(0,0,0,0.35)"
+          : "0 1px 3px rgba(255,255,255,0.75), 0 0 6px rgba(255,255,255,0.45)",
+      }}
       aria-hidden="true"
     >
       {subtitle}
@@ -374,6 +388,7 @@ export function NavBoard({
   onGridMove,
   hoverEffect,
   showCardDesc,
+  descOnDark,
 }: {
   group: NavGroup;
   /** 所属分区（v1.52.3 起外观配置上移到分区级，卡片墙统一取父分区外观） */
@@ -411,6 +426,8 @@ export function NavBoard({
   hoverEffect?: "none" | "scale" | "lift" | "glow";
   /** v1.63.0 卡片描述显隐（页面设置/顶栏按钮下传）：true = 描述单行显示在卡片下方 */
   showCardDesc?: boolean;
+  /** v1.65.1 卡片下方描述文字配色（true = 背景偏暗 ⇒ 浅色字），由 NavPage 采样背景亮度后下传 */
+  descOnDark?: boolean;
 }) {
   const [zone, setZone] = useState<WebuiZone>("intranet");
   useEffect(() => {
@@ -625,6 +642,7 @@ export function NavBoard({
                   hoverEffect={hoverEffect}
                   cardBgScale={cardBgScale}
                   showCardDesc={showCardDesc}
+                  descOnDark={descOnDark}
                   editMode={!!editMode}
                   onEditApp={onEditApp}
                 />
@@ -669,6 +687,7 @@ export function NavBoard({
                 groupBg={groupBg}
                 cardBgScale={cardBgScale}
                 showCardDesc={showCardDesc}
+                descOnDark={descOnDark}
                 groupForDnd={cardGroupId}
                 draggableCard={!!editMode && !!onCardDragStart}
                 onCardDragStart={onCardDragStart}

@@ -41,6 +41,8 @@ const navTodosServerSrc = read("server/nav-todos.ts");
 const lunarSrc = read("src/utils/lunar.ts");
 const widgetsSrc = read("src/components/NavWidgets.tsx");
 const importModalSrc = read("src/components/NavBookmarkImportModal.tsx");
+const appSrc = read("src/App.tsx");
+const bgContrastSrc = read("src/utils/bgContrast.ts");
 
 // --- types ---
 ok("types.ts NavGroup 新增 titleColor/autoHideTitle/bgImage/bgBlur/bgMask",
@@ -284,6 +286,32 @@ ok("移动端壁纸双端独立（桌面层 hidden md:block + 移动层 md:hidde
   navPageSrc.includes("md:hidden bg-cover bg-center") &&
   navPageSrc.includes("settings.mobileBgBlur ?? 0"));
 
+// ============ v1.65.0 导航页顶栏自动收起 ============
+ok("types + server 顶栏自动收起字段白名单（默认开：仅显式 false 落键）",
+  typesSrc.includes("topBarAutoHide?: boolean") &&
+  /if \(o\.topBarAutoHide === false\) out\.topBarAutoHide = false;/.test(pageSettingsServerSrc));
+ok("NavPageSettingsModal 顶栏自动收起进 draft（默认开）+ 外观分类开关",
+  pageModalSrc.includes("topBarAutoHide: initial.topBarAutoHide ?? true") &&
+  pageModalSrc.includes("顶栏自动收起") &&
+  /checked=\{draft\.topBarAutoHide !== false\}/.test(pageModalSrc));
+ok("App 导航页顶栏自动收起：fixed 覆盖层 + 离场 class + 触顶滑出 / 移开延时收回",
+  appSrc.includes('const navTopBarAutoHide = page === "navigation" && navPageSettings.topBarAutoHide !== false;') &&
+  appSrc.includes('topBarRevealed ? "translate-y-0 shadow-lg" : "-translate-y-full"') &&
+  appSrc.includes("if (e.clientY <= 8)") &&
+  appSrc.includes("}, 900);"));
+
+// ============ v1.65.1 卡片描述文字自动跟随背景 ============
+ok("v1.65.1 描述自动对比：亮度工具（WCAG 公式 + 24×24 离屏采样）+ 白昼遮罩叠加阈值",
+  bgContrastSrc.includes("export function relLuminance") &&
+  bgContrastSrc.includes("export function imageLuminance") &&
+  bgContrastSrc.includes("canvas.width = size") &&
+  navPageSrc.includes("const descOnDark = bgBaseLum * (1 - maskPct / 100) < 0.5;"));
+ok("v1.65.1 描述配色链路 NavPage→NavBoard→AppCard（2 个卡片调用点）+ 双向文字投影",
+  navPageSrc.includes("descOnDark={descOnDark}") &&
+  (boardSrc.match(/descOnDark=\{descOnDark\}/g) || []).length === 2 &&
+  /color: descOnDark \? "rgba\(255,255,255,0\.95\)" : "#475569"/.test(boardSrc) &&
+  boardSrc.includes("textShadow: descOnDark"));
+
 // ============ ② 负向自检 ============
 console.log("\n== ② 负向自检（进程级注入 → 重跑本门禁应 exit 1） ==");
 const SELF = fileURLToPath(import.meta.url);
@@ -346,6 +374,18 @@ const NEGATIVES = [
     file: "src/pages/NavPage.tsx",
     inject: (s) => s.replace("const mobileBg = typeof settings.mobileBgImage",
                             "const empirePattern = \"x\";\n  const mobileBg = typeof settings.mobileBgImage"),
+  },
+  {
+    name: "注入导航页顶栏收起失效（顶栏恒定不下移离场回归）",
+    file: "src/App.tsx",
+    inject: (s) => s.replace('topBarRevealed ? "translate-y-0 shadow-lg" : "-translate-y-full"',
+                             'topBarRevealed ? "translate-y-0 shadow-lg" : "translate-y-0"'),
+  },
+  {
+    name: "注入描述文字对比失效（恒用深色字，深色壁纸上看不见回归）",
+    file: "src/pages/NavPage.tsx",
+    inject: (s) => s.replace("const descOnDark = bgBaseLum * (1 - maskPct / 100) < 0.5;",
+                             "const descOnDark = false;"),
   },
 ];
 

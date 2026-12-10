@@ -134,6 +134,9 @@ function normalizeNavPageSettings(v: any): Record<string, unknown> {
   // ===== v1.64.0 左右分栏比例：左侧小组件栏宽度百分比（15–50，默认 33）=====
   // 前端 md 断点以上按该比例分栏（md:w-[var(--widget-col)]），移动端仍上下堆叠。
   out.widgetColRatio = num(o.widgetColRatio, 15, 50, 33);
+  // ===== v1.65.0 导航页顶栏自动收起（默认开）：仅显式 false 落键 =====
+  // 默认开 ⇒ 键缺失即视为开启；存 false 才写入，前端按 `!== false` 判定（防缺失字段被强制关）。
+  if (o.topBarAutoHide === false) out.topBarAutoHide = false;
   return out;
 }
 

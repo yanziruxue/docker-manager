@@ -21,6 +21,7 @@ import { NavBookmarkImportModal } from "../components/NavBookmarkImportModal";
 import { NavCalculator, NavCalendar, NavClock, NavClockWeather, NavCountdowns, NavQuote, NavSearchBar, NavTodos, NavWeatherWidget } from "../components/NavWidgets";
 import { WeatherEffect } from "../components/WeatherEffect";
 import { getNavWeatherApi, listNavWallpapersApi, recordNavVisitApi } from "../api";
+import { hexLuminance, imageLuminance } from "../utils/bgContrast";
 import type { Container, NavAppGrid, NavAppItem, NavGroup, NavZone, NavPageSettings, NavNetworkMode, NavTheme } from "../types";
 import type { WebuiZone } from "../webui-url";
 
@@ -481,6 +482,50 @@ export function NavPage({ navZones, onSaveNavZones, containers, navPageSettings,
   const mobileBg = typeof settings.mobileBgImage === "string" ? settings.mobileBgImage : "";
   const mobileBgBlur = settings.mobileBgBlur ?? 0;
 
+  // ===== v1.65.1 描述文字自动跟随背景 =====
+  // 卡片描述落在页面背景之上（卡片之外），固定浅灰字在深色壁纸上几乎不可见。
+  // 这里采样「当前真正生效的背景」的平均亮度，叠加白昼遮罩后判断用浅色字还是深色字。
+  // 生效背景优先级与渲染层一致：移动端壁纸（<768px）> 轮播当前帧 / 单图壁纸 > 纯色 > 主题渐变。
+  const [isNarrow, setIsNarrow] = useState<boolean>(
+    () => typeof window !== "undefined" && window.matchMedia("(max-width: 767px)").matches,
+  );
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 767px)");
+    const onChange = (e: MediaQueryListEvent) => setIsNarrow(e.matches);
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
+  const activeBgUrl = isNarrow && mobileBg
+    ? mobileBg
+    : rotateMode
+      ? (wpLayers[wpFront] || "")
+      : (settings.bgImage || "");
+  const [bgImageLum, setBgImageLum] = useState<number | null>(null);
+  useEffect(() => {
+    if (!activeBgUrl) {
+      setBgImageLum(null);
+      return;
+    }
+    let alive = true;
+    void imageLuminance(activeBgUrl).then((v) => {
+      if (alive) setBgImageLum(v);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [activeBgUrl]);
+  // 无壁纸时按纯色 / 主题取亮度；默认渐变（#a18cd1→#fbc2eb）实测亮度 0.31–0.65，
+  // 取 0.62 偏亮侧 ⇒ 描述用深色字 + 白色投影（比白字贴在粉色端可读性更好）
+  // 壁纸采样失败（跨域/超时）按 0.55 兜底，配合双向文字投影仍可读
+  const bgBaseLum = activeBgUrl
+    ? (bgImageLum ?? 0.55)
+    : solidBg
+      ? (hexLuminance(solidBg) ?? 0.62)
+      : resolvedTheme === "dark"
+        ? 0.06
+        : 0.62;
+  const descOnDark = bgBaseLum * (1 - maskPct / 100) < 0.5;
+
   const navNetworkMode: NavNetworkMode = settings.navNetworkMode || "auto";
 
   return (
@@ -704,6 +749,7 @@ export function NavPage({ navZones, onSaveNavZones, containers, navPageSettings,
                 onGridMove={handleGridMove}
                 hoverEffect={settings.hoverEffect || "scale"}
                 showCardDesc={settings.showCardDesc === true}
+                descOnDark={descOnDark}
               />
             ))
           )}
