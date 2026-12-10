@@ -79,6 +79,11 @@ ok("NavPageSettingsModal 分类侧栏 6 类平铺按钮（分区与分组/外观
   pageModalSrc.includes("网络与模式"));
 ok("NavPageSettingsModal 按 tab 条件渲染（≥6 分支，v1.64.2 增「分区与分组」）+ 弹窗加宽 max-w-2xl",
   (pageModalSrc.match(/tab === "/g) || []).length >= 6 && pageModalSrc.includes("max-w-2xl"));
+ok("★ v1.64.4 导航页设置弹窗定高（切换分类不再跟随内容变高变矮）",
+  pageModalSrc.includes("h-[88vh] max-h-[760px]") &&
+  // 定高必须配内容区滚动，否则长分类被裁切
+  pageModalSrc.includes('className="flex-1 overflow-y-auto p-4 space-y-4"') &&
+  !pageModalSrc.includes("max-h-[88vh] flex flex-col"));
 ok("NavPageSettingsModal 弹窗无下拉框（全平铺铁律不回退）",
   !pageModalSrc.includes("<select"));
 ok("NavPageSettingsModal 分区设置草稿实时预览事务链保留",
