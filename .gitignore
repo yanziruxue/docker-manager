@@ -38,6 +38,9 @@ _*/
 node_modules/
 data/
 logs/
+# 本地运行生成的 config/ 目录（device.info / nav-assets / nav-groups.json 等运行时数据）
+/config/
+log-pack-status.json
 
 # ===== 本地记忆 / 产物（不入库）=====
 .workbuddy/
