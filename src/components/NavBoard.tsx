@@ -470,7 +470,7 @@ export function NavBoard({
 
   return (
     <div
-      className="group/gsec"
+      className="group/gsec w-full"
       style={{ paddingTop: isFirstGroup ? firstGap : 0, paddingBottom: bottomGap }}
       onDragOver={dragActive ? (e) => e.preventDefault() : undefined}
       onDrop={
@@ -487,7 +487,11 @@ export function NavBoard({
       {/* 分组标题行（v1.52.1：仅标题，＋/齿轮已收敛至导航页顶栏图标条）；v1.55.0 标题颜色 + 自动隐藏 */}
       <div
         className={`flex items-center justify-between transition-opacity duration-200 ${hideTitle ? "opacity-0 group-hover/gsec:opacity-100" : ""}`}
-        style={{ marginBottom: titleGap }}
+        style={{
+          marginBottom: titleGap,
+          // v1.61.1：网格模式下标题与卡片画布同宽并居中 —— 否则卡片居中、标题仍贴左边缘，二者错位
+          ...(gridEnabled ? { width: GRID_COLS * cellW, marginLeft: "auto", marginRight: "auto" } : {}),
+        }}
       >
         <h2
           className="text-xl font-bold text-white drop-shadow-sm flex items-baseline gap-2"
@@ -512,9 +516,13 @@ export function NavBoard({
       ) : gridEnabled ? (
         // ===== v1.54.0 网格自由布局画布（#15）：卡片绝对定位 + 编辑态鼠标拖拽吸附；
         // 分组保留为可视框（标题即框名）；跨组移动走右键「移动到分组」或编辑弹窗换组
+        // v1.61.1：网格内容整体水平居中 —— 原实现绝对定位从 left:0 起排，卡片墙恒贴左边缘。
+        // 外层 flex 居中、内层宽度固定为 列数 × 格宽；子项坐标仍相对内层，拖拽换算与落格逻辑不受影响。
+        <div className="flex justify-center">
+        {/* v1.61.1：内层固定列宽容器，绝对定位子项坐标系不变 */}
         <div
           className="relative"
-          style={{ height: Math.max(...[...gridCoords.values()].map((c) => c.y + c.h)) * cellH }}
+          style={{ width: GRID_COLS * cellW, height: Math.max(...[...gridCoords.values()].map((c) => c.y + c.h)) * cellH }}
         >
           {apps.map((a, i) => {
             const c = gridCoords.get(a.id)!;
@@ -567,6 +575,7 @@ export function NavBoard({
               </div>
             );
           })}
+        </div>
         </div>
       ) : (
         // v1.54.1：卡片墙水平居中（默认白色纯色页面上图标不再靠左，整行换行后也居中）

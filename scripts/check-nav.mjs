@@ -533,6 +533,10 @@ ok("★ v1.61.0 服务端一次性布局迁移（appearanceVersion 标记 + 旧 
   navMod.includes("cache.map(migrateZoneAppearance)") &&
   navMod.includes("Number(parsed?.appearanceVersion ?? 0) < APPEARANCE_VERSION") &&
   navMod.includes('z.cardStyle === "transparent" || z.cardStyle === "outline" ? "solid"'));
+ok("★ v1.61.1 网格布局卡片墙水平居中（外层 flex 居中 + 内层固定列宽，绝对定位坐标系不变）",
+  board.includes('className="flex justify-center"') &&
+  board.includes("width: GRID_COLS * cellW") &&
+  board.includes('className="group/gsec w-full"'));
 ok("★ 名称 + 描述钉在卡片底部（无描述时占位对齐；v1.54.0 内容层 relative 置于背景层上）",
   board.includes('<span className="text-[13px] font-medium truncate w-full text-center px-1 relative"') &&
   board.includes('<span className="h-[15px] relative" aria-hidden="true" />'));
@@ -699,6 +703,11 @@ if (!process.env.NAV_GATE_NEGATIVE_CHILD) {
       name: "注入 v1.61.0 图标/卡片联动缺失回归（卡片滑块不再带动图标）",
       rel: "src/components/NavGroupSettingsModal.tsx",
       inject: (s) => s.replace("cardSize: v, iconSize: Math.round(v * 0.4)", "cardSize: v"),
+    },
+    {
+      name: "注入 v1.61.1 网格居中缺失回归（卡片墙回退贴左边缘）",
+      rel: "src/components/NavBoard.tsx",
+      inject: (s) => s.replace('className="flex justify-center"', 'className=""'),
     },
     {
       name: "注入 v1.61.0 无背景 ×0.6 收缩算法缺失回归（卡片不缩，回到大空盒子）",
