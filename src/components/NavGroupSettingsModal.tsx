@@ -159,6 +159,7 @@ export function NavGroupSettingsModal({
   onSave,
   onClose,
   onPreview,
+  onImportBookmarks,
 }: {
   /** 导航分区（v1.52.0）：分区 → 分组 → 卡片三级 */
   zones: NavZone[];
@@ -170,6 +171,11 @@ export function NavGroupSettingsModal({
   onClose: () => void;
   /** v1.52.5：草稿实时上抛给导航页预览；null = 撤销预览（取消/关闭恢复原状） */
   onPreview: (zones: NavZone[] | null) => void;
+  /**
+   * v1.64.0：浏览器书签导入入口。
+   * 左侧竖栏移除后「导入书签」失去入口，移到本弹窗底部（会先关闭本弹窗再开导入弹窗）。
+   */
+  onImportBookmarks?: () => void;
 }) {
   const [draft, setDraft] = useState<NavZone[]>(() =>
     (zones || []).map((z) => {
@@ -908,6 +914,17 @@ export function NavGroupSettingsModal({
         </div>
 
         <div className="flex items-center gap-2 px-5 py-3 border-t border-slate-100">
+          {/* v1.64.0：左侧竖栏移除后，浏览器书签导入入口落在此处 */}
+          {onImportBookmarks && (
+            <button
+              type="button"
+              onClick={onImportBookmarks}
+              className="px-3 py-1.5 text-sm text-fuchsia-600 border border-fuchsia-200 rounded-lg hover:bg-fuchsia-50"
+              title="从浏览器导出的 HTML 书签文件导入为分组卡片"
+            >
+              📥 导入书签
+            </button>
+          )}
           <div className="flex-1" />
           <button
             onClick={onClose}

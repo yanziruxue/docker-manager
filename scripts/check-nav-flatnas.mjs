@@ -40,7 +40,6 @@ const navStatsServerSrc = read("server/nav-stats.ts");
 const navTodosServerSrc = read("server/nav-todos.ts");
 const lunarSrc = read("src/utils/lunar.ts");
 const widgetsSrc = read("src/components/NavWidgets.tsx");
-const sidebarSrc = read("src/components/NavSidebar.tsx");
 const importModalSrc = read("src/components/NavBookmarkImportModal.tsx");
 
 // --- types ---
@@ -190,11 +189,15 @@ ok("日历数据层：lunarInfo 201 项（1900–2100）+ 寿星公式节气 + �
 ok("NavCalendar 双视图（紧凑条/月视图）+ NavTodos 改动即存 + 15 秒轮询多端一致",
   widgetsSrc.includes("setView(\"month\")") && widgetsSrc.includes("setView(\"bar\")") &&
   widgetsSrc.includes("saveNavTodosApi(next)") && widgetsSrc.includes("setInterval(load, 15000)"));
-ok("NavSidebar：Ctrl+B 固定展开 / 悬停展开 / 双视图切换 / 分区拖拽排序与置顶",
-  /e\.key === "b" \|\| e\.key === "B"/.test(sidebarSrc) &&
-  sidebarSrc.includes("onMouseEnter={() => setHovered(true)}") &&
-  /setView\("bookmarks"\)/.test(sidebarSrc) && /setView\("groups"\)/.test(sidebarSrc) &&
-  sidebarSrc.includes("const pinZone") && sidebarSrc.includes("handleDrop"));
+// v1.64.0：左侧竖栏（NavSidebar）已移除，改为「左小组件栏 + 右卡片区」左右分栏（比例 settings.widgetColRatio）
+ok("v1.64.0 左右分栏：NavSidebar 不再渲染 + 左栏 md:w-[var(--widget-col)] + 小组件 fill 撑满 + 比例进 draft/服务端",
+  !navPageSrc.includes("<NavSidebar") && !navPageSrc.includes("sidebarEnabled") &&
+  navPageSrc.includes('md:w-[var(--widget-col)]') &&
+  navPageSrc.includes('"--widget-col": `') &&
+  navPageSrc.includes("<NavClockWeather fill />") &&
+  pageModalSrc.includes("widgetColRatio: initial.widgetColRatio ?? 33") &&
+  pageSettingsServerSrc.includes("out.widgetColRatio = num(o.widgetColRatio, 15, 50, 33);") &&
+  widgetsSrc.includes("export function NavCalendar({ fill }"));
 ok("NavBookmarkImportModal：DOMParser 解析 Netscape HTML + 40 组/200 条上限 + 独立分区追加",
   importModalSrc.includes("new DOMParser().parseFromString") &&
   importModalSrc.includes("folders.slice(0, 40)") &&
@@ -243,9 +246,9 @@ ok("NavClockWeather 组合卡：bgClass 渐变映射照搬 + 三类动画 + 居�
   widgetsSrc.includes("cw-spin-slow 24s linear infinite") &&
   widgetsSrc.includes("cw-twinkle") && widgetsSrc.includes("cw-float-slow") &&
   widgetsSrc.includes("bg-clip-text text-transparent"));
-ok("NavPage 时钟+天气双开时组合卡替代独立卡",
+ok("NavPage 时钟+天气双开时组合卡替代独立卡（v1.64.0 起在左栏内以 fill 撑满）",
   navPageSrc.includes("settings.clockEnabled && settings.weatherCfg ? (") &&
-  navPageSrc.includes("<NavClockWeather />"));
+  navPageSrc.includes("<NavClockWeather fill />"));
 ok("小部件统一 FlatNas 暗色半透明卡（bg-black/35 + border-white/10）",
   (widgetsSrc.match(/bg-black\/35 backdrop-blur border border-white\/10/g) || []).length >= 5 &&
   widgetsSrc.includes("待完成"));

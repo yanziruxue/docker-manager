@@ -296,6 +296,21 @@ ok("★ 顶栏「编辑」在「页面设置」左侧且无其它文字按钮（
   !topbarActions.includes("管理分组"));
 ok("★ editMode 下传给 NavBoard（v1.54.0 起含 NavSearchBar 共 ≥2 处；负向注入只删首处须计数检出）",
   (navPage.split("editMode={editMode}").length - 1) >= 2);
+// ── v1.64.0 左右分栏：移除左侧竖栏 → 左「小组件」栏（比例可调）/ 右「卡片书签」区 ──
+ok("★ v1.64.0 导航页左右分栏：竖栏 NavSidebar 已移除 + 左栏 md:w-[var(--widget-col)] + 比例 widgetColRatio 默认 33",
+  !navPage.includes("<NavSidebar") && !navPage.includes("sidebarEnabled") &&
+  navPage.includes('className="flex flex-col md:flex-row md:items-start gap-4"') &&
+  navPage.includes("md:w-[var(--widget-col)]") &&
+  navPage.includes("Math.min(50, Math.max(15, Math.round(settings.widgetColRatio ?? 33)))") &&
+  navPage.includes("const hasSideWidgets =") &&
+  read("server/nav-page-settings.ts").includes("out.widgetColRatio = num(o.widgetColRatio, 15, 50, 33);"));
+ok("★ v1.64.0 小组件在左栏内 fill 撑满（搜索栏保持全宽；竖栏的导入书签入口迁入分组设置弹窗）",
+  navPage.includes("<NavClockWeather fill />") &&
+  navPage.includes("<NavCalendar fill />") &&
+  navPage.includes("<NavTodos fill />") &&
+  navPage.includes("items={settings.countdowns || []} fill") &&
+  gs.includes("📥 导入书签") &&
+  gs.includes("onImportBookmarks?: () => void"));
 ok("★ NavBoard 接收 editMode prop", board.includes("editMode?: boolean"));
 ok("★ 卡片 ✎ 编辑入口仅在 editMode 渲染且常显（浏览态隐藏，非 hover 才显；流式/网格两分支共 2 处）",
   board.includes("{editMode && (") &&
@@ -692,6 +707,11 @@ if (!process.env.NAV_GATE_NEGATIVE_CHILD) {
       // v1.61.0：editMode={editMode} 现有 3 处（NavBoard / NavSearchBar / 全部视图 NavBoard），
       // 单点 replace 删首处后仍剩 2 处、计数断言照样通过 → 负向失效。必须 replaceAll。
       inject: (s) => s.replaceAll("editMode={editMode}", ""),
+    },
+    {
+      // v1.64.0：左栏比例由 settings.widgetColRatio 决定；注入固定 1/3 后「比例可调」失效
+      name: "注入 v1.64.0 左侧小组件栏比例失效回归（固定 1/3，忽略页面设置）",
+      inject: (s) => s.replace("md:w-[var(--widget-col)]", "md:w-1/3"),
     },
     {
       name: "注入 NavBoard 不接收 editMode prop 回归",

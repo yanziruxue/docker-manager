@@ -1109,6 +1109,11 @@ export interface NavPageSettings {
    * 开启后：卡片内不再渲染描述，描述以单行形式显示在**卡片占位之外的下方**（absolute top-full）。
    */
   showCardDesc?: boolean;
+  /**
+   * v1.64.0 左侧「小组件」栏宽度百分比（15–50，默认 33）。
+   * 导航页改为左右分栏：左栏小组件 / 右栏卡片书签，比例在页面设置里可调。
+   */
+  widgetColRatio?: number;
   /** 环境天气效果 */
   weather?: NavWeather;
   /** 白昼模式 */

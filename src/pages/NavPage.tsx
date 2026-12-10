@@ -18,7 +18,6 @@ import { NavBoard, useNavIconMap } from "../components/NavBoard";
 import { NavAppModal } from "../components/NavAppModal";
 import { NavGroupSettingsModal } from "../components/NavGroupSettingsModal";
 import { NavPageSettingsModal } from "../components/NavPageSettingsModal";
-import { NavSidebar } from "../components/NavSidebar";
 import { NavBookmarkImportModal } from "../components/NavBookmarkImportModal";
 import { NavCalculator, NavCalendar, NavClock, NavClockWeather, NavCountdowns, NavQuote, NavSearchBar, NavTodos, NavWeatherWidget } from "../components/NavWidgets";
 import { WeatherEffect } from "../components/WeatherEffect";
@@ -242,16 +241,18 @@ export function NavPage({ navZones, onSaveNavZones, containers, navPageSettings,
     onSaveNavZones(sample);
   };
 
-  // ===== v1.57.0 侧边栏（照搬 FlatNas）：书签/分组双视图 + 快捷入口 + Ctrl+B 固定展开 =====
-  const sidebarEnabled = true; // 常驻（收起为图标栏不占空间）；后续如需开关在页面设置加字段
-  // 侧边栏拖拽排序 / 置顶：与设置弹窗同口径整体落盘
-  const handleReorderZones = useCallback(
-    (next: NavZone[]) => {
-      setPreviewZones(next);
-      onSaveNavZones(next);
-    },
-    [onSaveNavZones],
-  );
+  // ===== v1.64.0 左右分栏（移除左侧竖栏 NavSidebar）：左「小组件」栏 + 右「卡片书签」区 =====
+  // 左栏仅在至少一个小组件开启时渲染（全关则卡片区独占整宽，不留空列）；
+  // 比例 = settings.widgetColRatio（页面设置 → 外观与背景 → 左侧小组件栏宽度，15–50%，默认 33%）。
+  const widgetColRatio = Math.min(50, Math.max(15, Math.round(settings.widgetColRatio ?? 33)));
+  const hasSideWidgets =
+    settings.clockEnabled === true ||
+    !!settings.weatherCfg ||
+    (settings.countdowns || []).length > 0 ||
+    settings.calculatorEnabled === true ||
+    settings.quoteEnabled === true ||
+    settings.calendarEnabled === true ||
+    settings.todoEnabled === true;
   const [importModalOpen, setImportModalOpen] = useState(false);
 
   // v1.51.11：项目 CRUD 直接对 zones 做不可变更新并落盘，不再经 NavEditor 中转
@@ -486,7 +487,7 @@ export function NavPage({ navZones, onSaveNavZones, containers, navPageSettings,
 
   return (
     <div
-      className={`relative isolate min-h-full pt-6 pr-6 pb-6 pl-[68px] overflow-hidden ${empireMode ? "empire-theme" : ""} ${!empireMode && !hasBg && !solidBg && resolvedTheme === "dark" ? fallbackBg : ""}`}
+      className={`relative isolate min-h-full p-6 overflow-hidden ${empireMode ? "empire-theme" : ""} ${!empireMode && !hasBg && !solidBg && resolvedTheme === "dark" ? fallbackBg : ""}`}
       style={{ background: empireMode ? "radial-gradient(circle at 50% 50%, #2a2a2a, #000000)" : hasBg ? undefined : solidBg ? solidBg : resolvedTheme === "dark" ? undefined : flatnasGradient }}
     >
       {/* v1.60.0 Empire 主题样式（照搬 GridPanel .empire-theme）：金色文字 / 黑金卡片 / 金描边内辉光 */}
@@ -500,20 +501,8 @@ export function NavPage({ navZones, onSaveNavZones, containers, navPageSettings,
       )}
       {/* v1.60.0 Empire 金色十字纹理覆盖层 */}
       {empireMode && <div className="absolute inset-0 z-0 pointer-events-none" style={{ backgroundImage: `url("${empirePattern}")`, opacity: 0.3 }} aria-hidden="true" />}
-      {/* v1.57.0 侧边栏：默认收起为左侧图标栏，悬停/Ctrl+B 展开 */}
-      {sidebarEnabled && (
-        <NavSidebar
-          zones={renderZones}
-          isAll={isAll}
-          effectiveTab={effectiveTab}
-          editMode={editMode}
-          onSelectZone={setNavTab}
-          onAddApp={() => openAddApp(defaultAddGroupId() || "")}
-          onOpenGroupSettings={() => openGroupSettings(undefined, isAll ? undefined : effectiveTab)}
-          onReorderZones={handleReorderZones}
-          onImportBookmarks={() => setImportModalOpen(true)}
-        />
-      )}
+      {/* v1.64.0：左侧竖栏（NavSidebar）已移除——分区切换由顶部标签条承担，
+          导入书签入口移到「分区与分组设置」弹窗；左三分之一改为小组件栏（见下方分栏） */}
       {/* 背景图层（置于内容之下，模糊仅作用于背景图；轮播双图层交叉淡入） */}
       {rotateMode && (
         <>
@@ -655,28 +644,39 @@ export function NavPage({ navZones, onSaveNavZones, containers, navPageSettings,
         </div>
       </div>
 
-      {/* ===== v1.54.0 搜索栏 + 小部件行（时钟/天气/倒计时/计算器/每日一言，开关见「页面设置」） ===== */}
+      {/* ===== v1.54.0 搜索栏（全局作用，保持全宽；不随左栏收窄，避免引擎胶囊溢出） ===== */}
       {settings.searchBarEnabled && (
         <NavSearchBar engines={settings.searchEngines || []} onQuery={setNavQuery} editMode={editMode} />
       )}
-      {(settings.clockEnabled || settings.weatherCfg || (settings.countdowns || []).length > 0 || settings.calculatorEnabled || settings.quoteEnabled || settings.calendarEnabled || settings.todoEnabled) && (
-        <div className="flex items-center gap-3 flex-wrap mb-2">
-          {/* v1.59.0 照搬 FlatNas ClockWeatherWidget：时钟+天气双开时用动态渐变组合卡替代两张独立卡 */}
-          {settings.clockEnabled && settings.weatherCfg ? (
-            <NavClockWeather />
-          ) : (
-            <>
-              {settings.clockEnabled && <NavClock />}
-              {settings.weatherCfg && <NavWeatherWidget />}
-            </>
-          )}
-          {settings.calculatorEnabled && <NavCalculator />}
-          {settings.quoteEnabled && <NavQuote />}
-          {settings.calendarEnabled && <NavCalendar />}
-          {settings.todoEnabled && <NavTodos />}
-          <NavCountdowns items={settings.countdowns || []} />
-        </div>
-      )}
+
+      {/* ===== v1.64.0 左右分栏：左「小组件」栏（比例可调）+ 右「卡片书签」区 =====
+          左栏宽度 = widgetColRatio（默认 33%），md 以下自动堆叠为上下（先小组件后卡片）；
+          小组件传 fill 撑满栏宽（原本是横排时的固定宽 220–260px）。 */}
+      <div className="flex flex-col md:flex-row md:items-start gap-4">
+        {hasSideWidgets && (
+          <aside
+            className="w-full md:flex-none md:w-[var(--widget-col)] min-w-0 flex flex-col gap-3"
+            style={{ "--widget-col": `${widgetColRatio}%` } as React.CSSProperties}
+            aria-label="小组件栏"
+          >
+            {/* v1.59.0 照搬 FlatNas ClockWeatherWidget：时钟+天气双开时用动态渐变组合卡替代两张独立卡 */}
+            {settings.clockEnabled && settings.weatherCfg ? (
+              <NavClockWeather fill />
+            ) : (
+              <>
+                {settings.clockEnabled && <NavClock />}
+                {settings.weatherCfg && <NavWeatherWidget />}
+              </>
+            )}
+            {settings.calendarEnabled && <NavCalendar fill />}
+            {settings.todoEnabled && <NavTodos fill />}
+            <NavCountdowns items={settings.countdowns || []} fill />
+            {settings.calculatorEnabled && <NavCalculator fill />}
+            {settings.quoteEnabled && <NavQuote fill />}
+          </aside>
+        )}
+
+        <div className="flex-1 min-w-0 w-full">
       {queryLower && sections.length === 0 && (
         <p className="text-[13px] text-white/80 px-1 py-6">没有匹配「{navQuery.trim()}」的卡片</p>
       )}
@@ -747,6 +747,8 @@ export function NavPage({ navZones, onSaveNavZones, containers, navPageSettings,
           </div>
         </div>
       )}
+        </div>
+      </div>
 
       {/* v1.56.0 按组分页翻页条（FlatNas WEB 端展现方式）：点圆点/箭头翻页、键盘 ←/→；pagingDisabled 时隐藏锁定当前页 */}
       {pagedMode && !pagingDisabled && (
@@ -919,6 +921,11 @@ export function NavPage({ navZones, onSaveNavZones, containers, navPageSettings,
           initialGroupId={groupSettings.initialGroupId}
           initialZoneId={groupSettings.initialZoneId}
           onPreview={handlePreviewZones}
+          // v1.64.0：导入书签入口从已移除的左侧竖栏迁到本弹窗底部
+          onImportBookmarks={() => {
+            setGroupSettings({ open: false });
+            setImportModalOpen(true);
+          }}
           onSave={(next) => {
             onSaveNavZones(next);
             // v1.52.5：不清预览，交给 navZones 落盘后的 effect 撤销（保存瞬间无闪回）

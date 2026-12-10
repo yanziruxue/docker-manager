@@ -136,6 +136,8 @@ export function NavPageSettingsModal({
     // v1.63.0：描述显隐由顶栏按钮切换，这里必须随 draft 一起回传，
     // 否则「打开页面设置 → 保存」会把这个开关一并重置为关（draft 是服务端白名单的最小集）
     showCardDesc: initial.showCardDesc ?? false,
+    // v1.64.0：左右分栏比例（左侧小组件栏宽度 %）—— 同样必须进 draft，否则保存时被重置为默认 33
+    widgetColRatio: initial.widgetColRatio ?? 33,
   });
   const [uploading, setUploading] = useState(false);
   const [uploadErr, setUploadErr] = useState("");
@@ -324,6 +326,27 @@ export function NavPageSettingsModal({
             )}
             <p className="text-[11px] text-slate-400 leading-relaxed">
               一栏页 = 现有布局，当前分区分组从上到下全部展示；按组分页 = 每个分组独占一页，底部翻页条 + 键盘 ←/→ 切换。
+            </p>
+          </section>
+
+          {/* ===== v1.64.0 左右分栏：左「小组件」栏 / 右「卡片书签」区（比例可调） ===== */}
+          <section className="rounded-xl border border-slate-100 bg-slate-50/60 p-3 space-y-2">
+            <p className="text-xs font-medium text-slate-600">左右分栏</p>
+            <div className="flex items-center gap-2">
+              <span className="text-[12px] text-slate-500 w-28">小组件栏宽度</span>
+              <input
+                type="range"
+                min={15}
+                max={50}
+                value={draft.widgetColRatio ?? 33}
+                onChange={(e) => patch({ widgetColRatio: Number(e.target.value) })}
+                className="flex-1 accent-rose-500"
+              />
+              <span className="text-[11px] text-slate-500 w-12 text-right">{draft.widgetColRatio ?? 33}%</span>
+            </div>
+            <p className="text-[11px] text-slate-400 leading-relaxed">
+              左侧栏放小组件（时钟天气/日历/待办/倒计时/计算器/每日一言），右侧为卡片书签区，宽度自动为剩余比例。
+              移动端（宽度 &lt; 768px）自动改为上下堆叠。小组件全部关闭时，卡片区独占整宽。
             </p>
           </section>
 

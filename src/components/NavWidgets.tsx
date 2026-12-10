@@ -162,7 +162,11 @@ const CW_KEYFRAMES = `
 `;
 
 /** 时钟+天气组合卡：动态渐变背景（昼夜/雨雪云雾）+ 居中大时间 + 天气文本 + 左下大温度；时钟/天气双开关齐备时替代两张独立卡 */
-export function NavClockWeather() {
+/**
+ * v1.64.0 `fill`：左栏（小组件栏）内渲染时撑满栏宽。
+ * 原本横排时各部件的固定宽（220–260px）在 1/3 栏里会留白，故由调用方决定。
+ */
+export function NavClockWeather({ fill }: { fill?: boolean }) {
   const [now, setNow] = useState(() => new Date());
   const [w, setW] = useState<WeatherData | null>(null);
   useEffect(() => {
@@ -185,7 +189,7 @@ export function NavClockWeather() {
   const night = wType === "clear-night";
   return (
     <div
-      className="relative overflow-hidden text-white select-none transition-all duration-500 rounded-2xl w-[240px] h-[140px] shadow-lg"
+      className={`relative overflow-hidden text-white select-none transition-all duration-500 rounded-2xl ${fill ? "w-full" : "w-[240px]"} h-[140px] shadow-lg`}
       title={`时钟与天气（FlatNas 组合卡）${w && !w.ok ? " · 天气服务不可用" : ""}`}
     >
       <style>{CW_KEYFRAMES}</style>
@@ -262,7 +266,7 @@ export function countdownDays(date: string, mode: "countdown" | "countup"): numb
 }
 
 /** 倒计时/正计时部件组（#11）：每项一张小卡（标题 + D-N / 已过 N 天） */
-export function NavCountdowns({ items }: { items: NavCountdown[] }) {
+export function NavCountdowns({ items, fill }: { items: NavCountdown[]; fill?: boolean }) {
   return (
     <>
       {items.map((c) => {
@@ -279,7 +283,7 @@ export function NavCountdowns({ items }: { items: NavCountdown[] }) {
                 ? "就是今天"
                 : `已过 ${-days} 天`;
         return (
-          <div key={c.id} className="bg-black/35 backdrop-blur border border-white/10 rounded-2xl px-5 py-3 flex flex-col justify-center min-w-[120px] text-white" title={`${c.title}（${c.date}）`}>
+          <div key={c.id} className={`bg-black/35 backdrop-blur border border-white/10 rounded-2xl px-5 py-3 flex flex-col justify-center ${fill ? "w-full" : "min-w-[120px]"} text-white`} title={`${c.title}（${c.date}）`}>
             <span className="text-[12px] text-white/70 truncate">{c.title}</span>
             <span className="text-xl font-bold text-fuchsia-600 tabular-nums">{label}</span>
           </div>
@@ -301,7 +305,7 @@ const CALC_KEYS: string[][] = [
 ];
 
 /** 计算器部件：display + 4×5 键盘；连按运算符自动结算，等号完成一轮后新输入重开 */
-export function NavCalculator() {
+export function NavCalculator({ fill }: { fill?: boolean } = {}) {
   const [display, setDisplay] = useState("0");
   const [acc, setAcc] = useState<number | null>(null); // 已累计值
   const [op, setOp] = useState<"" | "+" | "-" | "×" | "÷">(""); // 待应用运算符
@@ -348,7 +352,7 @@ export function NavCalculator() {
     setFresh(false);
   };
   return (
-    <div className="bg-black/35 backdrop-blur border border-white/10 rounded-2xl p-3 w-[220px] text-white" title="计算器（FlatNas 小组件）">
+    <div className={`bg-black/35 backdrop-blur border border-white/10 rounded-2xl p-3 ${fill ? "w-full" : "w-[220px]"} text-white`} title="计算器（FlatNas 小组件）">
       <div className="text-right text-2xl font-bold tabular-nums truncate mb-2 px-1" title={display}>{display}</div>
       <div className="grid grid-cols-4 gap-1.5">
         {CALC_KEYS.flat().map((k) => (
@@ -416,14 +420,14 @@ const QUOTES: { t: string; a: string }[] = [
 ];
 
 /** 每日一言部件：按「当天日期字符串」哈希取语录，同一天稳定显示同一条，次日自动轮换 */
-export function NavQuote() {
+export function NavQuote({ fill }: { fill?: boolean } = {}) {
   const d = new Date();
   const key = `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
   let h = 0;
   for (let i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) >>> 0;
   const q = QUOTES[h % QUOTES.length];
   return (
-    <div className="bg-black/35 backdrop-blur border border-white/10 rounded-2xl px-5 py-3 max-w-[360px] flex items-center gap-3 text-white" title="每日一言（按日期轮换）">
+    <div className={`bg-black/35 backdrop-blur border border-white/10 rounded-2xl px-5 py-3 ${fill ? "w-full" : "max-w-[360px]"} flex items-center gap-3 text-white`} title="每日一言（按日期轮换）">
       <Quote size={20} className="text-fuchsia-400 flex-shrink-0" />
       <div className="min-w-0">
         <p className="text-[13px] leading-snug">{q.t}</p>
@@ -438,7 +442,7 @@ export function NavQuote() {
 const WEEK_LABELS = ["日", "一", "二", "三", "四", "五", "六"];
 
 /** 日历部件（照搬 FlatNas 日历）：紧凑条 / 月视图两种视图；农历 + 节气 + 传统节日与公历节日 */
-export function NavCalendar() {
+export function NavCalendar({ fill }: { fill?: boolean } = {}) {
   const today = new Date();
   const [view, setView] = useState<"bar" | "month">("bar");
   // 月视图游标（年月），默认当月
@@ -456,7 +460,7 @@ export function NavCalendar() {
     ...Array.from({ length: daysInMonth }, (_, i) => new Date(year, month, i + 1)),
   ];
   return (
-    <div className="bg-black/35 backdrop-blur border border-white/10 rounded-2xl px-4 py-3 w-[252px] text-white" title="日历（农历/节气/节日）">
+    <div className={`bg-black/35 backdrop-blur border border-white/10 rounded-2xl px-4 py-3 ${fill ? "w-full" : "w-[252px]"} text-white`} title="日历（农历/节气/节日）">
       {view === "bar" ? (
         <button type="button" onClick={() => setView("month")} className="w-full text-left" title="点击展开月视图">
           <p className="text-[12px] text-white/60">{today.getFullYear()}年{today.getMonth() + 1}月{today.getDate()}日 周{WEEK_LABELS[today.getDay()]}</p>
@@ -508,7 +512,7 @@ export function NavCalendar() {
 }
 
 /** 待办/备忘录部件（照搬 FlatNas 待办）：服务端落盘（/api/nav-todos），改动即存 + 15 秒轮询多端一致 */
-export function NavTodos() {
+export function NavTodos({ fill }: { fill?: boolean } = {}) {
   const [items, setItems] = useState<NavTodoEntry[]>([]);
   const [input, setInput] = useState("");
   const [loaded, setLoaded] = useState(false);
@@ -535,7 +539,7 @@ export function NavTodos() {
   const remove = (id: string) => persist(items.filter((t) => t.id !== id));
   const doneCount = items.filter((t) => t.done).length;
   return (
-    <div className="bg-black/35 backdrop-blur border border-white/10 rounded-2xl px-4 py-3 w-[260px] text-white" title="待办 / 备忘录（服务端落盘，多端一致）">
+    <div className={`bg-black/35 backdrop-blur border border-white/10 rounded-2xl px-4 py-3 ${fill ? "w-full" : "w-[260px]"} text-white`} title="待办 / 备忘录（服务端落盘，多端一致）">
       <div className="flex items-center gap-1.5 mb-2">
         <input
           value={input}
