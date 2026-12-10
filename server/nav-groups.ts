@@ -183,34 +183,36 @@ function wrapLegacyAsZone(groupsRaw: any): Array<Record<string, unknown>> {
 }
 
 /**
- * v1.61.0 外观布局版本标记：文件里缺该字段视为旧版（0），首次读取时执行一次性布局迁移。
- * 迁移后写回 1，后续用户自定义不再被覆盖（幂等且只跑一次）。
+ * v1.61.x 外观布局版本标记：文件里缺该字段视为旧版（0），首次读取时执行一次性布局迁移。
+ * 迁移后写回当前版本号，后续用户自定义不再被覆盖（幂等且每版本只跑一次）。
+ *
+ * v1.61.0 → 1：旧 2/3 比例 / 间距 16 升级为 FlatNas 默认比例
+ * v1.61.2 → 2：**统一重置为 FlatNas appConfig 默认**（用户明确要求「直接写死默认、装上即生效」）——
+ *              存量分区里残留的自定义小尺寸（cardSize 60~90 / gridGap 4~8）会让卡片挤成一团、
+ *              居中后两侧大片留白，与 FlatNas 默认观感差距明显，故一次性拉到 120 / 24 / 48。
  */
-const APPEARANCE_VERSION = 1;
+const APPEARANCE_VERSION = 2;
 
 /**
- * v1.61.0 布局迁移（对齐 FlatNas appConfig 默认值）。
+ * v1.61.2 布局迁移：整组重置为 FlatNas appConfig 默认值。
  *
- * 背景：旧版默认 iconSize = cardSize × 2/3（120 → 80）、gridGap = 16，卡片高 = 宽 × 1.25；
- * FlatNas 实际默认是 iconSize = 48（120 × 0.4）、gridGap = 24、卡片高 = 宽 × 1.067，
- * 且 showCardBackground 默认 true（有背景白卡片）。旧默认观感与 FlatNas 差异明显。
- *
- * 迁移规则（只动「仍处于旧默认」的字段，用户自定义过的尺寸/间距原样保留）：
- * - iconSize：原值 ≈ cardSize × 2/3（±3% 容差）→ 改为 cardSize × 0.4
- * - gridGap：原值恰为旧默认 16 → 24
- * - cardStyle：无背景样式（transparent / outline）→ solid（FlatNas 默认有卡片背景）
+ * 对应 FlatNas 默认：cardLayout=vertical / cardSize=120 / gridGap=24 / iconSize=48（卡宽 ×0.4）/
+ * cardStyle=solid（showCardBackground=true）/ iconShape=rounded / 组间距 20/20/32。
+ * 迁移只在文件版本 < APPEARANCE_VERSION 时执行一次，落盘后不再改动用户后续调整。
  */
 function migrateZoneAppearance(z: Record<string, unknown>): Record<string, unknown> {
-  const cardSize = typeof z.cardSize === "number" ? z.cardSize : 120;
-  const iconSize = typeof z.iconSize === "number" ? z.iconSize : 80;
-  const gap = typeof z.gridGap === "number" ? z.gridGap : 16;
-  // 旧默认比例 2/3 → 新比例 0.4；仅在仍处于旧比例时改写
-  const ratio = cardSize > 0 ? iconSize / cardSize : 0;
-  const nextIcon = Math.abs(ratio - 2 / 3) <= 0.03 ? Math.max(16, Math.round(cardSize * 0.4)) : iconSize;
-  const nextGap = gap === 16 ? 24 : gap;
-  const nextStyle =
-    z.cardStyle === "transparent" || z.cardStyle === "outline" ? "solid" : z.cardStyle;
-  return { ...z, iconSize: nextIcon, gridGap: nextGap, cardStyle: nextStyle };
+  return {
+    ...z,
+    cardLayout: "vertical",
+    cardSize: 120,
+    gridGap: 24,
+    iconSize: 48,
+    cardStyle: "solid",
+    iconShape: "rounded",
+    zoneFirstGroupGap: 20,
+    groupCardGapTop: 20,
+    groupCardGapBottom: 32,
+  };
 }
 
 function writeNavGroupsFile(zones: Array<Record<string, unknown>>): void {

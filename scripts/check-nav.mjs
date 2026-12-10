@@ -393,7 +393,8 @@ const navIconDlModal = read("src/components/NavIconDownloadModal.tsx");
 ok("★ NavZone 新增 3 个分区级间距字段",
   ["zoneFirstGroupGap", "groupCardGapTop", "groupCardGapBottom"].every((k) => typesSrc.includes(k)));
 ok("★ 服务端归一化钳制 3 个间距（0–120 + 默认 20/20/32）",
-  ["zoneFirstGroupGap", "groupCardGapTop", "groupCardGapBottom"].every((k) => navMod.includes(k)) &&
+  navMod.includes("zoneFirstGroupGap: num(z?.zoneFirstGroupGap, 0, 120, 20)") &&
+  navMod.includes("groupCardGapTop: num(z?.groupCardGapTop, 0, 120, 20)") &&
   navMod.includes("groupCardGapBottom: num(z?.groupCardGapBottom, 0, 120, 32)"));
 ok("★ NavBoard 按分区级间距渲染首组/标题/组间距离",
   board.includes("firstGap") && board.includes("titleGap") && board.includes("bottomGap") &&
@@ -527,12 +528,13 @@ ok("★ v1.61.0 照搬 FlatNas getLayoutConfig：无背景模式卡片宽/高/�
   board.includes("const cellW = effCardSize + effGap;") &&
   board.includes("const cellH = effCardH + effGap;") &&
   board.includes("cardSize={effCardSize}") && board.includes("iconSize={effIconSize}"));
-ok("★ v1.61.0 服务端一次性布局迁移（appearanceVersion 标记 + 旧 2/3 比例改写 0.4 + 无背景恢复 solid）",
-  navMod.includes("const APPEARANCE_VERSION = 1;") &&
-  navMod.includes("Math.abs(ratio - 2 / 3) <= 0.03") &&
+ok("★ v1.61.2 服务端一次性布局迁移（appearanceVersion=2 整组重置为 FlatNas 默认 120/24/48/solid）",
+  navMod.includes("const APPEARANCE_VERSION = 2;") &&
   navMod.includes("cache.map(migrateZoneAppearance)") &&
   navMod.includes("Number(parsed?.appearanceVersion ?? 0) < APPEARANCE_VERSION") &&
-  navMod.includes('z.cardStyle === "transparent" || z.cardStyle === "outline" ? "solid"'));
+  navMod.includes("cardSize: 120,") &&
+  navMod.includes("iconSize: 48,") &&
+  navMod.includes('cardStyle: "solid",'));
 ok("★ v1.61.1 网格布局卡片墙水平居中（外层 flex 居中 + 内层固定列宽，绝对定位坐标系不变）",
   board.includes('className="flex justify-center"') &&
   board.includes("width: GRID_COLS * cellW") &&
