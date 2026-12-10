@@ -133,6 +133,9 @@ export function NavPageSettingsModal({
     weather: initial.weather || "none",
     theme: initial.theme || "auto",
     navNetworkMode: initial.navNetworkMode || "auto",
+    // v1.63.0：描述显隐由顶栏按钮切换，这里必须随 draft 一起回传，
+    // 否则「打开页面设置 → 保存」会把这个开关一并重置为关（draft 是服务端白名单的最小集）
+    showCardDesc: initial.showCardDesc ?? false,
   });
   const [uploading, setUploading] = useState(false);
   const [uploadErr, setUploadErr] = useState("");

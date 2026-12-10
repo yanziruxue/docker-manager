@@ -108,12 +108,14 @@ ok("★ NavPage 无管理弹窗状态与入口", !navPage.includes("navEditing")
 // v1.58.0：顶栏容器类名改为模板字符串（`flex items-center gap-2 ${reversed ? "mr-auto" : "ml-auto"}`）
 //          —— 原锚 `<div className="ml-auto flex items-center gap-2">` 已不存在，改按模板前半段切分
 const topbarActions = (navPage.split("`flex items-center gap-2 ${settings.topBarLayout")[1] || "").split("</div>")[0] || "";
-ok("★ 顶栏四入口顺序锁定：编辑 → ＋添加项目 → ⚙分区与分组设置 → 页面设置",
+ok("★ 顶栏五入口顺序锁定：编辑 → ＋添加项目 → ⚙分区与分组设置 → 页面设置 → 描述显隐",
   topbarActions.includes("编辑") && topbarActions.includes("添加项目") &&
   topbarActions.includes("分区与分组设置") && topbarActions.includes("页面设置") &&
+  topbarActions.includes("卡片描述") &&
   topbarActions.indexOf("编辑") < topbarActions.indexOf("添加项目") &&
   topbarActions.indexOf("添加项目") < topbarActions.indexOf("分区与分组设置") &&
-  topbarActions.indexOf("分区与分组设置") < topbarActions.indexOf("页面设置"));
+  topbarActions.indexOf("分区与分组设置") < topbarActions.indexOf("页面设置") &&
+  topbarActions.indexOf("页面设置") < topbarActions.indexOf("卡片描述"));
 ok("★ 顶栏不渲染文字版分组设置/添加项目按钮（图标 + title 即可）",
   !navPage.includes("<LayoutGrid") && !navPage.includes("分组设置</button>") &&
   !navPage.includes("添加项目</button>"));
@@ -536,6 +538,22 @@ ok("★ v1.62.1 背景与内容间隔改 px 精确值：恒 BAR_BG_GAP（= 一�
   board.includes("renderBgBoard(`${bgInsetX}px`, `${bgInsetY}px`)") &&
   // 水平卡片高度由内容撑开（CSS 期不可知），仍按百分比收缩 —— 明确保留而非漏改
   board.includes("padding: bgInset > 0 ? `calc(12px + ${bgInset}%) calc(16px + ${bgInset}%)` : undefined }"));
+// ── v1.63.0 卡片描述显隐（顶栏右上角按钮 → 描述移到卡片下方）──
+const navPageSettingsSrv = read("server/nav-page-settings.ts");
+ok("★ v1.63.0 描述显隐前后端贯通：默认关 + 顶栏按钮切换 + 服务端白名单 + 页面设置 draft 不丢字段",
+  typesSrc.includes("showCardDesc?: boolean;") &&
+  navPage.includes("showCardDesc={settings.showCardDesc === true}") &&
+  navPage.includes("onSaveNavPageSettings({ ...navPageSettings, showCardDesc: settings.showCardDesc !== true })") &&
+  navPage.includes("<AlignLeft size={15} />") &&
+  navPageSettingsSrv.includes("if (o.showCardDesc === true) out.showCardDesc = true;") &&
+  // ★ 页面设置弹窗保存的是白名单最小集 draft，漏这一行 ⇒ 保存页面设置会把描述开关重置掉
+  navSettingsModal.includes("showCardDesc: initial.showCardDesc ?? false,"));
+ok("★ v1.63.0 卡片内不再渲染描述，描述单行显示在卡片占位之外的正下方（absolute top-full，默认隐藏）",
+  board.includes("const descBelow = showCardDesc && subtitle ? (") &&
+  board.includes('className="absolute left-0 right-0 top-full mt-[3px] text-[11px] text-slate-400 text-center truncate pointer-events-none"') &&
+  board.includes("showCardDesc={showCardDesc}") &&
+  // 描述已移出卡片：卡片内不应再有 whitespace-pre-line（原多行描述容器）
+  !board.includes("whitespace-pre-line"));
 ok("★ v1.62.0 卡片背景大小前后端贯通：类型 + 归一化白名单（60–100 默认 100）+ 弹窗滑块 + 应用到其他分区",
   typesSrc.includes("cardBgScale?: number;") &&
   navMod.includes("cardBgScale: num(z?.cardBgScale ?? g0?.cardBgScale, 60, 100, 100),") &&

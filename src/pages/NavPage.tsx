@@ -13,7 +13,7 @@
  *          卡片右键上下文菜单：①用另一种网络模式打开（内网⇄外网）②编辑 ③删除。
  */
 import React, { useState, useEffect, useCallback, useRef } from "react";
-import { Compass, Copy, FolderInput, Globe, House, Pencil, Plus, Settings, SlidersHorizontal, Trash2 } from "lucide-react";
+import { AlignLeft, Compass, Copy, FolderInput, Globe, House, Pencil, Plus, Settings, SlidersHorizontal, Trash2 } from "lucide-react";
 import { NavBoard, useNavIconMap } from "../components/NavBoard";
 import { NavAppModal } from "../components/NavAppModal";
 import { NavGroupSettingsModal } from "../components/NavGroupSettingsModal";
@@ -638,6 +638,20 @@ export function NavPage({ navZones, onSaveNavZones, containers, navPageSettings,
           >
             <SlidersHorizontal size={15} />
           </button>
+          {/* v1.63.0：卡片描述显隐（右上角最外侧）——默认隐藏；开启后卡片内不再显示描述，
+              描述以单行形式移到卡片占位之外的正下方 */}
+          <button
+            onClick={() => onSaveNavPageSettings({ ...navPageSettings, showCardDesc: settings.showCardDesc !== true })}
+            className={`w-8 h-8 rounded-full flex items-center justify-center shadow-sm backdrop-blur-sm hover:scale-105 transition-all ${
+              settings.showCardDesc === true
+                ? "bg-fuchsia-600 text-white hover:bg-fuchsia-700"
+                : "bg-white/85 text-fuchsia-600 hover:bg-white"
+            }`}
+            title={settings.showCardDesc === true ? "隐藏卡片描述（当前：卡片下方显示）" : "显示卡片描述（显示在卡片下方）"}
+            aria-pressed={settings.showCardDesc === true}
+          >
+            <AlignLeft size={15} />
+          </button>
         </div>
       </div>
 
@@ -706,6 +720,7 @@ export function NavPage({ navZones, onSaveNavZones, containers, navPageSettings,
                 gridEnabled={settings.gridEnabled === true}
                 onGridMove={handleGridMove}
                 hoverEffect={settings.hoverEffect || "scale"}
+                showCardDesc={settings.showCardDesc === true}
               />
             ))
           )}

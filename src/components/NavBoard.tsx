@@ -120,6 +120,7 @@ function AppCard({
   groupBg,
   hoverEffect,
   cardBgScale,
+  showCardDesc,
 }: {
   app: NavAppItem;
   iconMap: Record<string, string>;
@@ -158,6 +159,11 @@ function AppCard({
    * 小于 100 时背景板按该比例向内收缩居中，卡片占位（网格/换行）不变：视觉上卡片变「小」但排版不乱。
    */
   cardBgScale?: number;
+  /**
+   * v1.63.0 卡片描述显隐（页面级，顶栏右上角按钮切换）：默认隐藏。
+   * 开启后卡片内不再渲染描述，描述单行显示在卡片占位之外的**下方**（absolute top-full）。
+   */
+  showCardDesc?: boolean;
 }) {
   const src = resolveNavIconSrc(app.icon, iconMap, app.name);
   // v1.52.17：编辑态点击卡片任意位置直达编辑弹窗（即使无链接也可编辑）；浏览态保持原跳转行为
@@ -171,6 +177,20 @@ function AppCard({
   const inner = Math.round(iconSize * 0.74);
   // 描述（v1.51.9）：新数据用 description（卡片副标题）；旧数据无该字段时回落 remark
   const subtitle = app.description !== undefined ? app.description : app.remark || "";
+  /**
+   * v1.63.0 卡片下方描述：showCardDesc 开启且有点位描述时，绝对定位到卡片占位之外的正下方。
+   * - top-full = 卡片 padding box 底部（= 卡片底边），mt-[3px] 留一点间距；
+   * - 单行 truncate + pointer-events-none：不抢卡片点击、不换行抬高布局；
+   * - 默认卡片间距 24px > 单行 15px，所以不会压到下一行卡片（间距设 0 时可能轻微重叠）。
+   */
+  const descBelow = showCardDesc && subtitle ? (
+    <span
+      className="absolute left-0 right-0 top-full mt-[3px] text-[11px] text-slate-400 text-center truncate pointer-events-none"
+      aria-hidden="true"
+    >
+      {subtitle}
+    </span>
+  ) : null;
   // 悬浮提示：第一行名称、第二行描述（长名称被截断时悬浮显示完整名+描述）；不再显示链接与备注（v1.51.19）
   const hoverTitle = `${app.name}${app.description ? "\n" + app.description : ""}`;
   const styleCls = CARD_STYLE_CLS[cardStyle] || CARD_STYLE_CLS.solid;
@@ -283,11 +303,13 @@ function AppCard({
         {iconBlock}
         <div className="min-w-0 flex-1 relative">
           <div className="text-[13px] font-medium truncate" style={{ color: titleColor }}>{app.name}</div>
-          {subtitle && <div className="text-[11px] text-slate-400 truncate whitespace-pre-line">{subtitle}</div>}
+          {/* v1.63.0：描述移出卡片（改在卡片下方渲染），保留 15px 占位以稳定水平卡片高度 */}
+          <div className="h-[15px]" aria-hidden="true" />
         </div>
         {!editMode && url && (
           <ExternalLink size={12} className="absolute top-2 right-2 text-slate-300 opacity-0 group-hover:opacity-100 transition-opacity" />
         )}
+        {descBelow}
       </button>
     );
   }
@@ -320,17 +342,16 @@ function AppCard({
         {embedFrame || iconBlock}
       </span>
       <span className="text-[13px] font-medium truncate w-full text-center relative" style={{ color: titleColor }}>{app.name}</span>
-      {subtitle ? (
-        <span className="text-[11px] text-slate-400 truncate w-full text-center relative">{subtitle}</span>
-      ) : (
-        <span className="h-[15px] relative" aria-hidden="true" />
-      )}
+      {/* v1.63.0：描述不再渲染在卡片内（默认隐藏），固定保留 15px 占位使名称位置与改造前一致；
+          开启「描述显隐」后由卡片下方那一层（descBelow）承接，单行显示在卡片占位之外 */}
+      <span className="h-[15px] relative" aria-hidden="true" />
       {!editMode && url && (
         <ExternalLink
           size={12}
           className="absolute top-2 right-2 text-slate-300 opacity-0 group-hover:opacity-100 transition-opacity"
         />
       )}
+      {descBelow}
     </button>
   );
 }
@@ -353,6 +374,7 @@ export function NavBoard({
   gridEnabled,
   onGridMove,
   hoverEffect,
+  showCardDesc,
 }: {
   group: NavGroup;
   /** 所属分区（v1.52.3 起外观配置上移到分区级，卡片墙统一取父分区外观） */
@@ -388,6 +410,8 @@ export function NavBoard({
   onGridMove?: (appId: string, groupId: string, grid: NavAppGrid) => void;
   /** v1.58.0 卡片悬停效果四档（页面设置下传，FlatNas hoverEffect） */
   hoverEffect?: "none" | "scale" | "lift" | "glow";
+  /** v1.63.0 卡片描述显隐（页面设置/顶栏按钮下传）：true = 描述单行显示在卡片下方 */
+  showCardDesc?: boolean;
 }) {
   const [zone, setZone] = useState<WebuiZone>("intranet");
   useEffect(() => {
@@ -601,6 +625,7 @@ export function NavBoard({
                   groupBg={groupBg}
                   hoverEffect={hoverEffect}
                   cardBgScale={cardBgScale}
+                  showCardDesc={showCardDesc}
                   editMode={!!editMode}
                   onEditApp={onEditApp}
                 />
@@ -644,6 +669,7 @@ export function NavBoard({
                 iconShape={iconShape}
                 groupBg={groupBg}
                 cardBgScale={cardBgScale}
+                showCardDesc={showCardDesc}
                 groupForDnd={cardGroupId}
                 draggableCard={!!editMode && !!onCardDragStart}
                 onCardDragStart={onCardDragStart}

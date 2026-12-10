@@ -115,7 +115,9 @@ try {
       st.reloads === 0,
       "reloads=" + st.reloads
     );
-    check("  但仍在持续探测（没有提前退出）", st.calls >= 8, "calls=" + st.calls);
+    // 容差：pollMs=5 + sleep(120) 理论 ~24 次，但 Node 计时器在高负载下会漂，
+    // 曾反复出现 calls=7（差 1 次）被误判失败。下限放到 6 仍足以检出「提前退出」（那种情况 calls≈1）。
+    check("  但仍在持续探测（没有提前退出）", st.calls >= 6, "calls=" + st.calls);
   }
 
   // ---------- D. 手动更新路径：二进制已替换，允许兜底盲刷 ----------

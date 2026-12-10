@@ -1104,6 +1104,11 @@ export interface NavPageSettings {
   mobileBgImage?: string;
   /** v1.60.0 移动端壁纸模糊 px（FlatNas mobileBackgroundBlur） */
   mobileBgBlur?: number;
+  /**
+   * v1.63.0 卡片描述显隐（顶栏右上角按钮切换，默认 false）。
+   * 开启后：卡片内不再渲染描述，描述以单行形式显示在**卡片占位之外的下方**（absolute top-full）。
+   */
+  showCardDesc?: boolean;
   /** 环境天气效果 */
   weather?: NavWeather;
   /** 白昼模式 */
