@@ -254,21 +254,19 @@ ok("小部件统一 FlatNas 暗色半透明卡（bg-black/35 + border-white/10�
   (widgetsSrc.match(/bg-black\/35 backdrop-blur border border-white\/10/g) || []).length >= 5 &&
   widgetsSrc.includes("待完成"));
 
-// ============ v1.60.0 批次 C：Empire 帝国主题 / 移动端壁纸 ============
-ok("types + server 批次 C 白名单（empireMode / mobileBgImage / mobileBgBlur）",
-  typesSrc.includes("empireMode?: boolean") && typesSrc.includes("mobileBgImage?: string") &&
+// ============ v1.60.0 批次 C：移动端壁纸（v1.64.3 已移除 Empire 帝国主题） ============
+ok("types + server 批次 C 白名单（mobileBgImage / mobileBgBlur）",
+  typesSrc.includes("mobileBgImage?: string") &&
   typesSrc.includes("mobileBgBlur?: number") &&
-  pageSettingsServerSrc.includes("if (o.empireMode === true)") &&
   /mobileBgImage === "string" \? o\.mobileBgImage\.trim\(\)\.slice\(0, 2000\)/.test(pageSettingsServerSrc));
-ok("NavPage Empire 主题照搬 GridPanel（径向黑底 + 金十字纹理 + .nav-card 黑金描边 + #ffd700）",
-  navPageSrc.includes("radial-gradient(circle at 50% 50%, #2a2a2a, #000000)") &&
-  navPageSrc.includes("empire-theme") &&
-  navPageSrc.includes("%23d4af37") &&
-  navPageSrc.includes(".empire-theme .nav-card") &&
-  navPageSrc.includes("0 0 10px rgba(255,215,0,0.2)") &&
-  // 负向锚点：样式块内必须保留卡片黑底强制（防止注入式禁用静默通过）
-  // v1.62.0：卡片背景移到内层 .nav-card-bg 背景板，黑金底必须同样作用于它
-  navPageSrc.includes(".empire-theme .nav-card-bg { background-color: #000 !important;"));
+ok("★ v1.64.3 Empire 帝国主题已彻底移除（无残留字段 / 无 .empire-theme 样式 / 服务端不再落键）",
+  !typesSrc.includes("empireMode") &&
+  !pageSettingsServerSrc.includes("empireMode") &&
+  !navPageSrc.includes("empire-theme") &&
+  !navPageSrc.includes("empirePattern") &&
+  !navPageSrc.includes("%23d4af37") &&
+  !pageModalSrc.includes("empireMode") &&
+  !pageModalSrc.includes("帝国主题"));
 ok("移动端壁纸双端独立（桌面层 hidden md:block + 移动层 md:hidden + 独立模糊）",
   (navPageSrc.match(/mobileBg \? "hidden md:block" : ""/g) || []).length >= 2 &&
   navPageSrc.includes("md:hidden bg-cover bg-center") &&
@@ -332,9 +330,10 @@ const NEGATIVES = [
                              'function weatherTypeOf(text: string, hour: number): string { if (true) return "default";'),
   },
   {
-    name: "注入 Empire 卡片描边失效（黑金主题卡片无变化回归）",
+    name: "注入 Empire 主题样式残留（已移除功能被加回回归）",
     file: "src/pages/NavPage.tsx",
-    inject: (s) => s.replace(".empire-theme .nav-card { background-color: #000 !important;", ".empire-theme .nav-card { /* disabled */"),
+    inject: (s) => s.replace("const mobileBg = typeof settings.mobileBgImage",
+                            "const empirePattern = \"x\";\n  const mobileBg = typeof settings.mobileBgImage"),
   },
 ];
 
@@ -367,9 +366,11 @@ if (!IS_CHILD) {
   // 还原核验
   const groupsAfter = read("server/nav-groups.ts");
   const boardAfter = read("src/components/NavBoard.tsx");
-  ok("负向注入已还原：grid 保留 + hideTitle 编辑态恒显",
+  const navPageAfter = read("src/pages/NavPage.tsx");
+  ok("负向注入已还原：grid 保留 + hideTitle 编辑态恒显 + 无 Empire 残留",
     groupsAfter.includes("grid: pickGrid(an.grid),") &&
-    /const hideTitle = !editMode && group\.autoHideTitle === true;/.test(boardAfter));
+    /const hideTitle = !editMode && group\.autoHideTitle === true;/.test(boardAfter) &&
+    !navPageAfter.includes("empirePattern"));
 }
 
 console.log(`\n结果: PASS=${pass} FAIL=${fail}`);

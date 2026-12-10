@@ -477,9 +477,7 @@ export function NavPage({ navZones, onSaveNavZones, containers, navPageSettings,
     ? "bg-gradient-to-br from-slate-900 via-slate-800 to-slate-700"
     : "bg-gradient-to-br from-rose-200 via-fuchsia-200 to-indigo-300";
   const solidBg = typeof settings.solidBgColor === "string" && /^#[0-9a-fA-F]{3,6}$/.test(settings.solidBgColor) ? settings.solidBgColor : "";
-  // v1.60.0 批次 C（照搬 FlatNas Empire / 双端壁纸）
-  const empireMode = settings.empireMode === true;
-  const empirePattern = "data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23d4af37' fill-opacity='0.1'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E";
+  // v1.60.0 批次 C：移动端壁纸（双端独立）
   const mobileBg = typeof settings.mobileBgImage === "string" ? settings.mobileBgImage : "";
   const mobileBgBlur = settings.mobileBgBlur ?? 0;
 
@@ -487,20 +485,9 @@ export function NavPage({ navZones, onSaveNavZones, containers, navPageSettings,
 
   return (
     <div
-      className={`relative isolate min-h-full p-6 overflow-hidden ${empireMode ? "empire-theme" : ""} ${!empireMode && !hasBg && !solidBg && resolvedTheme === "dark" ? fallbackBg : ""}`}
-      style={{ background: empireMode ? "radial-gradient(circle at 50% 50%, #2a2a2a, #000000)" : hasBg ? undefined : solidBg ? solidBg : resolvedTheme === "dark" ? undefined : flatnasGradient }}
+      className={`relative isolate min-h-full p-6 overflow-hidden ${!hasBg && !solidBg && resolvedTheme === "dark" ? fallbackBg : ""}`}
+      style={{ background: hasBg ? undefined : solidBg ? solidBg : resolvedTheme === "dark" ? undefined : flatnasGradient }}
     >
-      {/* v1.60.0 Empire 主题样式（照搬 GridPanel .empire-theme）：金色文字 / 黑金卡片 / 金描边内辉光 */}
-      {empireMode && (
-        <style>{`
-.empire-theme { color: #ffd700; }
-.empire-theme .text-slate-800, .empire-theme .text-slate-700, .empire-theme .text-slate-600, .empire-theme .text-slate-500 { color: #ffd700 !important; }
-.empire-theme .nav-card, .empire-theme .nav-card-bg { background-color: #000 !important; border: 1px solid rgba(255,215,0,0.6) !important; box-shadow: inset 0 0 20px rgba(0,0,0,0.8), 0 0 10px rgba(255,215,0,0.2) !important; background-image: url("${empirePattern}"), radial-gradient(circle at 50% 50%, #2a2a2a, #000000) !important; }
-.empire-theme .nav-card .text-slate-400 { color: rgba(255,215,0,0.7) !important; }
-`}</style>
-      )}
-      {/* v1.60.0 Empire 金色十字纹理覆盖层 */}
-      {empireMode && <div className="absolute inset-0 z-0 pointer-events-none" style={{ backgroundImage: `url("${empirePattern}")`, opacity: 0.3 }} aria-hidden="true" />}
       {/* v1.64.0：左侧竖栏（NavSidebar）已移除——分区切换由顶部标签条承担，
           导入书签入口移到「分区与分组设置」弹窗；左三分之一改为小组件栏（见下方分栏） */}
       {/* 背景图层（置于内容之下，模糊仅作用于背景图；轮播双图层交叉淡入） */}

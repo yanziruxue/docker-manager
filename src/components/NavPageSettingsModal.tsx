@@ -151,7 +151,6 @@ export function NavPageSettingsModal({
     solidBgColor: initial.solidBgColor || "",
     hoverEffect: initial.hoverEffect || "scale",
     topBarLayout: initial.topBarLayout || "standard",
-    empireMode: initial.empireMode ?? false,
     mobileBgImage: initial.mobileBgImage || "",
     mobileBgBlur: initial.mobileBgBlur ?? 0,
     weather: initial.weather || "none",
@@ -451,25 +450,11 @@ export function NavPageSettingsModal({
             </p>
           </section>
 
-          {/* ===== v1.60.0 Empire 帝国主题 + 移动端壁纸（照搬 FlatNas） ===== */}
+          {/* ===== v1.60.0 移动端壁纸（双端独立）：v1.64.3 移除黑金主题开关后独立成块 ===== */}
           <section className="rounded-xl border border-slate-100 bg-slate-50/60 p-3 space-y-2">
-            <div className="flex items-center justify-between">
-              <p className="text-xs font-medium text-slate-600">Empire 帝国主题</p>
-              <label className="flex items-center gap-1.5 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={draft.empireMode ?? false}
-                  onChange={(e) => patch({ empireMode: e.target.checked })}
-                  className="accent-rose-500"
-                />
-                <span className="text-[12px] text-slate-500">启用</span>
-              </label>
-            </div>
-            <p className="text-[11px] text-slate-400 leading-relaxed">
-              径向黑底 + 金色十字纹理 + 卡片黑金描边内辉光 + #ffd700 金色文字（开启后覆盖背景/卡片样式）。
-            </p>
+            <p className="text-xs font-medium text-slate-600">移动端壁纸</p>
             <div className="flex items-center gap-2">
-              <span className="text-[12px] text-slate-500 w-16 flex-shrink-0">移动端壁纸</span>
+              <span className="text-[12px] text-slate-500 w-16 flex-shrink-0">壁纸 URL</span>
               <input
                 className="flex-1 min-w-0 px-2 py-1 text-[12px] border border-slate-200 rounded-lg bg-white text-slate-700 focus:outline-none focus:border-rose-300"
                 value={draft.mobileBgImage || ""}

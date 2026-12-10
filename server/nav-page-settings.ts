@@ -123,8 +123,7 @@ function normalizeNavPageSettings(v: any): Record<string, unknown> {
   if (solid) out.solidBgColor = solid;
   if (HOVER_EFFECTS.has(o.hoverEffect)) out.hoverEffect = o.hoverEffect;
   if (TOPBAR_LAYOUTS.has(o.topBarLayout)) out.topBarLayout = o.topBarLayout;
-  // ===== v1.60.0 批次 C：Empire 帝国主题 / 移动端壁纸（双端独立） =====
-  if (o.empireMode === true) out.empireMode = true;
+  // ===== v1.60.0 批次 C：移动端壁纸（双端独立） =====
   const mbg = typeof o.mobileBgImage === "string" ? o.mobileBgImage.trim().slice(0, 2000) : "";
   if (mbg) out.mobileBgImage = mbg;
   const mblur = num(o.mobileBgBlur, 0, 40, 0);

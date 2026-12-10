@@ -1098,8 +1098,6 @@ export interface NavPageSettings {
   hoverEffect?: "none" | "scale" | "lift" | "glow";
   /** v1.58.0 顶栏布局（FlatNas 标准/反转）：reversed = 分区标签条与工具条左右互换 */
   topBarLayout?: "standard" | "reversed";
-  /** v1.60.0 Empire 帝国主题（FlatNas empireMode）：径向黑底 + 金色十字纹理 + 卡片黑金描边 + #ffd700 文字 */
-  empireMode?: boolean;
   /** v1.60.0 移动端壁纸 URL（FlatNas mobileBackground 双端独立）：设置后桌面壁纸在 md 以下隐藏 */
   mobileBgImage?: string;
   /** v1.60.0 移动端壁纸模糊 px（FlatNas mobileBackgroundBlur） */

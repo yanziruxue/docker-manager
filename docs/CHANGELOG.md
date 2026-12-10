@@ -18,6 +18,28 @@
 
 ---
 
+## v1.64.3 — 2026-12-10（**main 分支 · 构建中**）
+
+**移除 Empire 帝国主题**
+
+**已完成**
+- 彻底删除 v1.60.0 批次 C 引入的 Empire 帝国主题（黑金径向底 + 金色十字纹理 + 卡片黑金描边内辉光 + `#ffd700` 文字）：视觉效果过于侵入，与「壁纸 / 纯色 / 默认渐变」三档背景语义冲突，开启后会覆盖用户自选的背景与卡片样式。
+- `src/types.ts`：删除 `NavPageSettings.empireMode` 字段。
+- `server/nav-page-settings.ts`：删除 `if (o.empireMode === true)` 白名单归一化 —— 历史配置里残留的 `empireMode` 键在读取归一化时即被剥离，无需手工清盘。
+- `src/pages/NavPage.tsx`：删除 `empireMode` / `empirePattern` 两个派生常量、根节点 `empire-theme` class 分支、`radial-gradient` 背景分支、内嵌 `<style>`（含 `.empire-theme .nav-card, .nav-card-bg` 黑金底强制）、金色十字纹理覆盖层；背景回落规则回归「壁纸 > 纯色 > 默认渐变」三档。
+- `src/components/NavPageSettingsModal.tsx`：删除「Empire 帝国主题」开关卡片（保留同段的「移动端壁纸 / 移动模糊」行），draft 不再含 `empireMode`（★ 漏删 draft 会让保存时把字段重新拉起）。
+- `scripts/check-nav-flatnas.mjs`：原 2 条正向断言合并为「批次 C 白名单（移动端壁纸）」+「帝国主题已彻底移除（零残留）」；负向用例改为「注入 `empirePattern` 残留」，并纳入还原校验（原用例注入点已被删除，会退化成「注入未命中视为检出」的假绿）。
+- `src/components/NavPageSettingsModal.tsx`（视觉收尾）：失去主题开关后该 section 只剩一行输入框、卡片高度骤降显突兀，补一级标题「移动端壁纸」+ label 改「壁纸 URL」，与上下卡片对齐。
+- 验证：`check-nav-flatnas` **63 PASS / 0 FAIL**（含新负向）；`check-nav` **301 ok / 0 FAIL**；`test:gates` 30 组全绿；前后端双 tsc 0 错；`grep -ri "empire|帝国主题" src/ server/` 零命中；无头 Chrome 端到端（登录 → 导航页 → 导航页设置 → 外观与背景 → 滚到底）：DOM 无「帝国主题/Empire」文本、`sections=8`、移动端壁纸标题与 URL 行齐整、无横向溢出。
+- 产物：二进制 131,009,728 B，SHA-256 `caa4b753…d2f251c0`，zip 43.3 MB / deb 43.0 MB 三方一致，blob 6,078,703 B，版本锚点 `1.64.3` ×2，二进制内 `empire-theme`/`empireMode`/`empirePattern`/`帝国主题` 均为 **0** 命中，前端 5 文件 base64 与 `dist/` 逐字节一致。
+
+**未完成 / 已知限制**
+- 已保存过 `empireMode: true` 的实例，配置文件内的旧键不会主动重写清空（仅在读取归一化时忽略），下次保存页面设置时自然消失。
+- Empire 主题已从产品移除，如需「深色金系」外观，请使用「壁纸 + 纯色背景色 + 卡片背景」组合自行搭配。
+
+**下一步**
+- 无（后续如需主题化能力，走「主题预设」独立开关重做，不再硬覆盖卡片与背景）。
+
 ## v1.64.2 — 2026-12-10（**main 分支 · 构建中**）
 
 **「分区与分组设置」融入「导航页设置」，页面设置改名**
