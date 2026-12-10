@@ -13,10 +13,9 @@
  *          卡片右键上下文菜单：①用另一种网络模式打开（内网⇄外网）②编辑 ③删除。
  */
 import React, { useState, useEffect, useCallback, useRef } from "react";
-import { AlignLeft, Compass, Copy, FolderInput, Globe, House, Pencil, Plus, Settings, SlidersHorizontal, Trash2 } from "lucide-react";
+import { AlignLeft, Compass, Copy, FolderInput, Globe, House, Pencil, Plus, SlidersHorizontal, Trash2 } from "lucide-react";
 import { NavBoard, useNavIconMap } from "../components/NavBoard";
 import { NavAppModal } from "../components/NavAppModal";
-import { NavGroupSettingsModal } from "../components/NavGroupSettingsModal";
 import { NavPageSettingsModal } from "../components/NavPageSettingsModal";
 import { NavBookmarkImportModal } from "../components/NavBookmarkImportModal";
 import { NavCalculator, NavCalendar, NavClock, NavClockWeather, NavCountdowns, NavQuote, NavSearchBar, NavTodos, NavWeatherWidget } from "../components/NavWidgets";
@@ -46,13 +45,6 @@ interface AppModalState {
 }
 
 const APP_MODAL_CLOSED: AppModalState = { open: false, initial: null };
-/** 分区下「添加分组」后用于聚焦到新建分组的占位（由分组设置弹窗承接） */
-interface GroupSettingsState {
-  open: boolean;
-  initialGroupId?: string;
-  /** 打开时定位的分区（v1.52.1：顶栏齿轮 = 设置当前分区，弹窗自动选中它） */
-  initialZoneId?: string;
-}
 
 export function NavPage({ navZones, onSaveNavZones, containers, navPageSettings, onSaveNavPageSettings }: NavPageProps) {
   const zones = navZones || [];
@@ -73,13 +65,18 @@ export function NavPage({ navZones, onSaveNavZones, containers, navPageSettings,
   });
   const [appModal, setAppModal] = useState<AppModalState>(APP_MODAL_CLOSED);
   const [navPageSettingsOpen, setNavPageSettingsOpen] = useState(false);
-  const [groupSettings, setGroupSettings] = useState<GroupSettingsState>({ open: false });
+  // v1.64.2：打开「导航页设置」时落到哪个分类 + 定位的分区/分组
+  // （原独立「分区与分组设置」弹窗并入本弹窗的 zones 分类，这些 state 承接原 groupSettings 语义）
+  const [pageSettingsTab, setPageSettingsTab] = useState<string>("appearance");
+  const [pageSettingsZoneId, setPageSettingsZoneId] = useState<string | undefined>(undefined);
+  const [pageSettingsGroupId, setPageSettingsGroupId] = useState<string | undefined>(undefined);
   // 兜底：保存请求挂起/失败时 4s 后撤销预览，回落到真实分区，不停留在「看似已生效但未落盘」的状态
+  // v1.64.2：预览随「导航页设置」弹窗（zones 分类）一起出现/消失
   useEffect(() => {
-    if (previewZones === null || groupSettings.open) return;
+    if (previewZones === null || navPageSettingsOpen) return;
     const t = window.setTimeout(() => setPreviewZones(null), 4000);
     return () => window.clearTimeout(t);
-  }, [previewZones, groupSettings.open]);
+  }, [previewZones, navPageSettingsOpen]);
   // v1.51.18：编辑模式开关。默认关闭；开启后卡片 ✎ 编辑入口才可见（不制约 ＋ / 齿轮，两者始终可用）。
   const [editMode, setEditMode] = useState(false);
   // v1.51.19：编辑态拖拽状态（被拖拽项目的 id 与来源分组）
@@ -110,13 +107,15 @@ export function NavPage({ navZones, onSaveNavZones, containers, navPageSettings,
   useEffect(() => {
     if (appModal.open) refreshNavIconMap();
   }, [appModal.open, refreshNavIconMap]);
-  // 打开页面设置弹窗（整页外观/环境）
-  const openPageSettings = useCallback(() => setNavPageSettingsOpen(true), []);
-  // 打开分区/分组设置弹窗（v1.52.0：管理分区与分组；可聚焦到某分组；v1.52.1 支持定位某分区）
-  const openGroupSettings = useCallback(
-    (groupId?: string, zoneId?: string) => setGroupSettings({ open: true, initialGroupId: groupId, initialZoneId: zoneId }),
-    [],
-  );
+  // 打开「导航页设置」（v1.64.2：原「页面设置」；分区与分组已并入其 zones 分类）
+  // 可指定落到的分类与聚焦的分区/分组——顶栏入口默认外观与背景，
+  // 空态「新建分区 / 添加分组」与分组行齿轮则直落「分区与分组」并定位上下文。
+  const openPageSettings = useCallback((opts?: { tab?: string; zoneId?: string; groupId?: string }) => {
+    setPageSettingsTab(opts?.tab || "appearance");
+    setPageSettingsZoneId(opts?.zoneId);
+    setPageSettingsGroupId(opts?.groupId);
+    setNavPageSettingsOpen(true);
+  }, []);
 
   const isAll = navTab === "__all__";
   // v1.52.5：渲染链统一取 renderZones（预览草稿优先），故分区改名/排序/外观在弹窗中即时可见
@@ -380,7 +379,8 @@ export function NavPage({ navZones, onSaveNavZones, containers, navPageSettings,
     );
     onSaveNavZones(next);
     const newGroup = next.find((z) => z.id === zoneId)?.groups.slice(-1)[0];
-    if (newGroup) openGroupSettings(newGroup.id);
+    // v1.64.2：新建分组后打开「导航页设置 → 分区与分组」并聚焦该分组（原独立分组设置弹窗）
+    if (newGroup) openPageSettings({ tab: "zones", zoneId, groupId: newGroup.id });
   };
 
   // 进入页面 / 切换分区时把当前选中分区写回 URL（支持深链回看）
@@ -613,17 +613,13 @@ export function NavPage({ navZones, onSaveNavZones, containers, navPageSettings,
           >
             <Plus size={15} />
           </button>
+          {/* v1.64.2：原「分区与分组设置」齿轮入口已并入「导航页设置 → 分区与分组」，
+              顶栏收敛为三入口：编辑 / 添加项目 / 导航页设置（+ 描述显隐）。
+              本入口默认落「外观与背景」（继承原「页面设置」语义），分区与分组为其中一分类 */}
           <button
-            onClick={() => openGroupSettings(undefined, isAll ? undefined : effectiveTab)}
-            className="w-8 h-8 rounded-full bg-white/85 text-fuchsia-600 flex items-center justify-center shadow-sm backdrop-blur-sm hover:bg-white hover:scale-105 transition-all"
-            title="分区与分组设置（管理当前分区的分区/分组：新建/改名/删除与卡片外观）"
-          >
-            <Settings size={15} />
-          </button>
-          <button
-            onClick={openPageSettings}
+            onClick={() => openPageSettings({ zoneId: isAll ? undefined : effectiveTab })}
             className="w-8 h-8 rounded-full bg-white/85 text-rose-600 flex items-center justify-center shadow-sm backdrop-blur-sm hover:bg-white hover:scale-105 transition-all"
-            title="页面设置（背景图片 / 环境天气 / 内外网默认模式 / 白昼模式）"
+            title="导航页设置（外观与背景 / 分区与分组 / 搜索栏 / 小组件 / 网格布局 / 网络与模式）"
           >
             <SlidersHorizontal size={15} />
           </button>
@@ -692,7 +688,7 @@ export function NavPage({ navZones, onSaveNavZones, containers, navPageSettings,
                   : isAll ? "还没有任何导航分组" : `分区「${activeZone?.name}」下还没有分组`}
               </p>
               <button
-                onClick={() => (isAll ? openGroupSettings() : addGroupToZone(activeZone!.id))}
+                onClick={() => (isAll ? openPageSettings({ tab: "zones" }) : addGroupToZone(activeZone!.id))}
                 className="mt-4 px-4 py-2 text-sm text-white bg-rose-500 rounded-full hover:bg-rose-600 shadow-md transition-colors"
               >
                 {isAll ? "新建分区" : "添加分组"}
@@ -731,7 +727,7 @@ export function NavPage({ navZones, onSaveNavZones, containers, navPageSettings,
           <p className="text-sm">还没有导航分区，点下方「新建分区」按钮开始</p>
           <div className="flex items-center gap-2 mt-4">
             <button
-              onClick={() => openGroupSettings()}
+              onClick={() => openPageSettings({ tab: "zones" })}
               className="px-4 py-2 text-sm text-white bg-rose-500 rounded-full hover:bg-rose-600 shadow-md transition-colors"
             >
               新建分区
@@ -902,38 +898,31 @@ export function NavPage({ navZones, onSaveNavZones, containers, navPageSettings,
         />
       )}
 
-      {/* 导航页「页面设置」弹窗 */}
+      {/* 导航页设置弹窗（v1.64.2：原「页面设置」；分区与分组设置作为 zones 分类内嵌） */}
       {navPageSettingsOpen && (
         <NavPageSettingsModal
           initial={settings}
+          initialTab={pageSettingsTab}
+          initialZoneId={pageSettingsZoneId}
+          initialGroupId={pageSettingsGroupId}
+          zones={zones}
+          onSaveNavZones={(next) => {
+            onSaveNavZones(next);
+            // v1.52.5：不清预览，交给 navZones 落盘后的 effect 撤销（保存瞬间无闪回）
+            // 当前选中的分区被删时回落第一个（原保存时的回落语义）
+            if (effectiveTab && !next.some((z) => z.id === effectiveTab)) setNavTab(next[0]?.id || "");
+          }}
+          onPreviewZones={handlePreviewZones}
+          // v1.64.0：导入书签入口从已移除的左侧竖栏迁到分区与分组面板底部
+          onImportBookmarks={() => {
+            setNavPageSettingsOpen(false);
+            setImportModalOpen(true);
+          }}
           onSave={(s) => {
             onSaveNavPageSettings(s);
             setNavPageSettingsOpen(false);
           }}
           onClose={() => setNavPageSettingsOpen(false)}
-        />
-      )}
-
-      {/* 导航「分区 / 分组设置」弹窗（v1.52.0：管理分区与分组） */}
-      {groupSettings.open && (
-        <NavGroupSettingsModal
-          zones={zones}
-          initialGroupId={groupSettings.initialGroupId}
-          initialZoneId={groupSettings.initialZoneId}
-          onPreview={handlePreviewZones}
-          // v1.64.0：导入书签入口从已移除的左侧竖栏迁到本弹窗底部
-          onImportBookmarks={() => {
-            setGroupSettings({ open: false });
-            setImportModalOpen(true);
-          }}
-          onSave={(next) => {
-            onSaveNavZones(next);
-            // v1.52.5：不清预览，交给 navZones 落盘后的 effect 撤销（保存瞬间无闪回）
-            setGroupSettings({ open: false });
-            // 当前选中的分区被删时回落第一个（原保存时的回落语义）
-            if (effectiveTab && !next.some((z) => z.id === effectiveTab)) setNavTab(next[0]?.id || "");
-          }}
-          onClose={() => setGroupSettings({ open: false })}
         />
       )}
     </div>

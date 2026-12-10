@@ -9,8 +9,9 @@
  */
 import { useRef, useState } from "react";
 import { Plus, Trash2, X } from "lucide-react";
-import type { NavCountdown, NavPageSettings, NavSearchEngine, NavWeather, NavTheme, NavNetworkMode, NavBgMode } from "../types";
+import type { NavCountdown, NavPageSettings, NavSearchEngine, NavWeather, NavTheme, NavNetworkMode, NavBgMode, NavZone } from "../types";
 import { uploadNavAssetApi } from "../api";
+import { NavZoneGroupSettingsPanel } from "./NavGroupSettingsModal";
 import { useEscapeClose } from "../hooks/useEscapeClose";
 
 const inputCls =
@@ -55,6 +56,8 @@ const ROTATE_SEC_OPTIONS = [
 
 /** v1.55.0 分类侧栏（照搬 FlatNas SettingsModal 左侧分类导航）：单列长表单 → 分类 + 右侧内容区 */
 const SETTING_CATEGORIES: { id: string; label: string }[] = [
+  // v1.64.2：原独立「分区与分组设置」弹窗融入本弹窗，作为首个分类（结构类设置优先）
+  { id: "zones", label: "分区与分组" },
   { id: "appearance", label: "外观与背景" },
   { id: "search", label: "搜索栏" },
   { id: "widgets", label: "小组件" },
@@ -95,10 +98,31 @@ export function NavPageSettingsModal({
   initial,
   onSave,
   onClose,
+  zones,
+  initialTab,
+  initialZoneId,
+  initialGroupId,
+  onSaveNavZones,
+  onPreviewZones,
+  onImportBookmarks,
 }: {
   initial: NavPageSettings;
   onSave: (s: NavPageSettings) => void;
   onClose: () => void;
+  /** v1.64.2：「分区与分组」分类内嵌面板所需——分区数据（即时落盘，不走本弹窗 draft） */
+  zones?: NavZone[];
+  /** v1.64.2：打开时落到某个分类（如顶栏「编辑分区/分组」入口直落 zones） */
+  initialTab?: string;
+  /** v1.64.2：传给分区与分组面板的初始选中分区 */
+  initialZoneId?: string;
+  /** v1.64.2：传给分区与分组面板的初始聚焦分组 */
+  initialGroupId?: string;
+  /** v1.64.2：分区与分组面板保存（即时落盘到 nav-groups） */
+  onSaveNavZones?: (zones: NavZone[]) => void;
+  /** v1.64.2：分区与分组草稿实时预览（上抛给导航页） */
+  onPreviewZones?: (zones: NavZone[] | null) => void;
+  /** v1.64.2：导入书签（会先关闭本弹窗再开导入弹窗） */
+  onImportBookmarks?: () => void;
 }) {
   // v1.53.4 防误关策略：点弹窗外不关闭，Esc 为唯一快捷关闭方式
   useEscapeClose(onClose);
@@ -142,8 +166,12 @@ export function NavPageSettingsModal({
   const [uploading, setUploading] = useState(false);
   const [uploadErr, setUploadErr] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
-  // v1.55.0：分类侧栏当前 tab（默认外观与背景）
-  const [tab, setTab] = useState<string>("appearance");
+  // v1.64.2：分区与分组面板的保存动作（面板内容长，保存按钮固定在本弹窗底栏）
+  const zonesSaveRef = useRef<(() => void) | null>(null);
+  // v1.55.0：分类侧栏当前 tab（默认外观与背景）；v1.64.2 支持由入口指定（如 zones）
+  const [tab, setTab] = useState<string>(() =>
+    initialTab && SETTING_CATEGORIES.some((c) => c.id === initialTab) ? initialTab : "appearance",
+  );
 
   const patch = (p: Partial<NavPageSettings>) => setDraft((d) => ({ ...d, ...p }));
 
@@ -177,7 +205,7 @@ export function NavPageSettingsModal({
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-100">
-          <h3 className="text-base font-semibold text-slate-800">页面设置</h3>
+          <h3 className="text-base font-semibold text-slate-800">导航页设置</h3>
           <button onClick={onClose} className="p-1 text-slate-400 hover:text-slate-600">
             <X size={18} />
           </button>
@@ -200,6 +228,24 @@ export function NavPageSettingsModal({
             ))}
           </nav>
           <div className="flex-1 overflow-y-auto p-4 space-y-4">
+          {/* v1.64.2：原独立「分区与分组设置」弹窗已融入本弹窗，作为首个分类 */}
+          {tab === "zones" && (
+            <>
+              <p className="text-[11px] text-slate-400 leading-relaxed">
+                分区的增删改、分组排序与卡片外观在这里完成；改动点下方「保存分区与分组」立即生效（本弹窗底部此时只有「关闭」，不受影响）。
+              </p>
+              <NavZoneGroupSettingsPanel
+                embedded
+                zones={zones || []}
+                initialZoneId={initialZoneId}
+                initialGroupId={initialGroupId}
+                saveRef={zonesSaveRef}
+                onSave={(z) => onSaveNavZones?.(z)}
+                onPreview={(z) => onPreviewZones?.(z)}
+                onImportBookmarks={onImportBookmarks}
+              />
+            </>
+          )}
           {tab === "appearance" && (<>
           {/* 背景图片 */}
           <section className="rounded-xl border border-slate-100 bg-slate-50/60 p-3 space-y-2">
@@ -842,19 +888,51 @@ export function NavPageSettingsModal({
           </div>
         </div>
 
+        {/* v1.64.2：「分区与分组」分类是即时落盘（面板内「保存分区与分组」），
+            此时底部只留「关闭」——避免出现两个「保存」按钮，让用户以为改分区会被一起保存 */}
         <div className="flex items-center justify-end gap-2 px-5 py-3 border-t border-slate-100">
-          <button
-            onClick={onClose}
-            className="px-4 py-1.5 text-sm text-slate-600 border border-slate-200 rounded-lg hover:bg-slate-50"
-          >
-            取消
-          </button>
-          <button
-            onClick={() => onSave(draft)}
-            className="px-4 py-1.5 text-sm text-white bg-rose-500 rounded-lg hover:bg-rose-600"
-          >
-            保存
-          </button>
+          {tab === "zones" ? (
+            <>
+              {/* v1.64.2：导入书签与保存分区与分组统一收在本弹窗底栏（面板内容长，沉底找不到） */}
+              {onImportBookmarks && (
+                <button
+                  type="button"
+                  onClick={onImportBookmarks}
+                  className="mr-auto px-3 py-1.5 text-sm text-fuchsia-600 border border-fuchsia-200 rounded-lg hover:bg-fuchsia-50"
+                  title="从浏览器导出的 HTML 书签文件导入为分组卡片"
+                >
+                  📥 导入书签
+                </button>
+              )}
+              <button
+                onClick={onClose}
+                className="px-4 py-1.5 text-sm text-slate-600 border border-slate-200 rounded-lg hover:bg-slate-50"
+              >
+                关闭
+              </button>
+              <button
+                onClick={() => zonesSaveRef.current?.()}
+                className="px-4 py-1.5 text-sm text-white bg-rose-500 rounded-lg hover:bg-rose-600"
+              >
+                保存分区与分组
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                onClick={onClose}
+                className="px-4 py-1.5 text-sm text-slate-600 border border-slate-200 rounded-lg hover:bg-slate-50"
+              >
+                取消
+              </button>
+              <button
+                onClick={() => onSave(draft)}
+                className="px-4 py-1.5 text-sm text-white bg-rose-500 rounded-lg hover:bg-rose-600"
+              >
+                保存
+              </button>
+            </>
+          )}
         </div>
       </div>
     </div>

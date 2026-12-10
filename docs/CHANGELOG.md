@@ -18,7 +18,23 @@
 
 ---
 
-## v1.64.1 — 2026-12-10（**main 分支 · 构建中**）
+## v1.64.2 — 2026-12-10（**main 分支 · 构建中**）
+
+**「分区与分组设置」融入「导航页设置」，页面设置改名**
+
+- **需求**：①分组和分区弹窗融入页面设置内；②页面设置改为导航页设置。
+- **做法**：
+  - **组件形态改造**：`NavGroupSettingsModal` → 导出 `NavZoneGroupSettingsPanel`，新增 `embedded`：
+    true 时**不渲染遮罩/标题栏/拖动**，原「左 42% 列表 + 右外观」两栏改为**纵向堆叠**（外层已是「分类侧栏 + 内容区」，再嵌一层侧栏会挤成三层）；Esc **不入栈**（`useEscapeClose(..., 0, !embedded && !!onClose)`），统一由外层弹窗关闭，避免一次 Esc 只收起下拉、窗口关不掉。
+  - **保存动作外露**：新增 `saveRef`（`MutableRefObject<(() => void) | null>`），每次渲染写入「当前草稿的保存函数」；内嵌形态下面板内不再渲染保存/取消/导入按钮，全部收进外层底栏 —— 面板内容长（分区/分组/外观三段），按钮沉底等于找不到。
+  - **导航页设置**：`SETTING_CATEGORIES` 新增**首个分类**「分区与分组」；标题「页面设置」→「导航页设置」；新增 props `zones / initialTab / initialZoneId / initialGroupId / onSaveNavZones / onPreviewZones / onImportBookmarks`；`initialTab` 决定打开时落哪个分类。zones 分类底栏为「📥 导入书签 … 关闭 / 保存分区与分组」，其余分类仍是「取消 / 保存」（避免一个弹窗出现两个「保存」）。
+  - **NavPage 入口收敛**：移除顶栏齿轮按钮（原「分区与分组设置」），顶栏变为**编辑 / ＋添加项目 / 导航页设置 / 描述显隐**；`openPageSettings({ tab, zoneId, groupId })` 支持指定分类与聚焦上下文 —— 顶栏入口带当前分区（切到 zones 时自动选中），空态「新建分区 / 添加分组」「新建分组后聚焦新组」直落 zones。预览 4s 兜底依赖由 `groupSettings.open` 改为 `navPageSettingsOpen`。
+- **验证**：无头 Chrome CDP 端到端 —— 弹窗标题「导航页设置」、分类 6 项（分区与分组在首位）、点「分区与分组」后面板含分区列表/分组列表/外观三段、底栏恰为「导入书签 + 关闭 + 保存分区与分组」（`saveBtns=["保存分区与分组"]`、无多余「取消」），截图确认无浮层遮挡。
+- **门禁**：check-nav **301 ok / 0 FAIL**（+2 条 v1.64.2 断言；改 4 条旧断言：齿轮定位→单入口、`onPreview`→`onPreviewZones`、预览兜底变量、负向注入锚点改 `initialZoneId={pageSettingsZoneId}`；**负向自检 `committed.current` 改 `replaceAll`** —— 该标志现在出现两处，只替换第一处会让注入不彻底→漏检假红）；check-nav-flatnas **63 PASS**（分类 5 类→6 类、`tab === "` 计数改 `>=6`）；test:gates 30 组；双 tsc 0 错。
+- **已知限制**：分区与分组是**即时落盘**语义（面板内操作改草稿、底栏「保存分区与分组」提交），与页面设置的 draft 保存分离；内嵌后不再有「拖开弹窗观察导航页」的拖动能力（仅独立形态保留）。
+- **产物**：二进制 131,009,728 B，SHA-256 `abc2a899acac80e6e4a97b4afcaea3711f799f39c6e4458109ea08046d8ea86f`，zip 43.3 MB / deb 43.0 MB，**zip·deb·源三方 SHA 一致**；ELF `7f454c46` + e_machine=62；blob 6,081,207 B；版本锚点 1.64.2；前端 5 文件 base64 与 dist 逐字节一致，产物内含「分区与分组」/`saveRef`/「导航页设置」、无 `h-[15px]`。
+
+## v1.64.1 — 2026-12-10（**main 分支 · 已构建**）
 
 **描述显隐改「本机即时持久化」+ 移除卡片内描述占位**
 

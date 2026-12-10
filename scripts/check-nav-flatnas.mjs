@@ -71,13 +71,14 @@ ok("NavBoard 卡片级背景优先于组级（effBgImage/effBgBlur/effBgMask）"
   /const effBgMask = app\.bgImage \? \(app\.bgMask \?\? 0\) : \(groupBg\?\.bgMask \?\? 0\);/.test(boardSrc));
 
 // --- #1 页面设置弹窗分类侧栏 ---
-ok("NavPageSettingsModal 分类侧栏 5 类平铺按钮（外观与背景/搜索栏/小组件/网格布局/网络与模式）",
+ok("NavPageSettingsModal 分类侧栏 6 类平铺按钮（分区与分组/外观与背景/搜索栏/小组件/网格布局/网络与模式）",
   pageModalSrc.includes("SETTING_CATEGORIES") &&
+  pageModalSrc.includes("分区与分组") &&
   pageModalSrc.includes("外观与背景") && pageModalSrc.includes("搜索栏") &&
   pageModalSrc.includes("小组件") && pageModalSrc.includes("网格布局") &&
   pageModalSrc.includes("网络与模式"));
-ok("NavPageSettingsModal 按 tab 条件渲染（5 分支）+ 弹窗加宽 max-w-2xl",
-  (pageModalSrc.match(/tab === "/g) || []).length === 5 && pageModalSrc.includes("max-w-2xl"));
+ok("NavPageSettingsModal 按 tab 条件渲染（≥6 分支，v1.64.2 增「分区与分组」）+ 弹窗加宽 max-w-2xl",
+  (pageModalSrc.match(/tab === "/g) || []).length >= 6 && pageModalSrc.includes("max-w-2xl"));
 ok("NavPageSettingsModal 弹窗无下拉框（全平铺铁律不回退）",
   !pageModalSrc.includes("<select"));
 ok("NavPageSettingsModal 分区设置草稿实时预览事务链保留",

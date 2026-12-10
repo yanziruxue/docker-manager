@@ -152,30 +152,49 @@ function InlineEdit({
   );
 }
 
-export function NavGroupSettingsModal({
+/**
+ * 分区与分组设置面板（v1.64.2）。
+ *
+ * 原为独立弹窗 `NavGroupSettingsModal`，v1.64.2 起融入「导航页设置 → 分区与分组」分类：
+ * `embedded` 为 true 时**不渲染遮罩 / 标题栏 / 拖动**，左右两栏改为纵向堆叠（外层弹窗已是
+ * 「分类侧栏 + 内容区」，再嵌一层侧栏会挤成三层）；
+ * `embedded` 缺省 false 时保持原独立弹窗形态（遮罩 + 可拖动标题栏 + 左右两栏），
+ * 供单页入口或未来复用。
+ */
+export function NavZoneGroupSettingsPanel({
   zones,
   initialGroupId,
   initialZoneId,
   onSave,
-  onClose,
   onPreview,
   onImportBookmarks,
+  onClose,
+  embedded = false,
+  saveRef,
 }: {
   /** 导航分区（v1.52.0）：分区 → 分组 → 卡片三级 */
   zones: NavZone[];
   /** 默认聚焦的分组（由某分组齿轮打开时传入，自动定位其父分区） */
   initialGroupId?: string;
-  /** 默认选中的分区（v1.52.1：顶栏齿轮 = 设置当前分区；无 initialGroupId 时生效） */
+  /** 默认选中的分区（v1.52.1：顶栏入口 = 设置当前分区；无 initialGroupId 时生效） */
   initialZoneId?: string;
   onSave: (zones: NavZone[]) => void;
-  onClose: () => void;
+  onClose?: () => void;
   /** v1.52.5：草稿实时上抛给导航页预览；null = 撤销预览（取消/关闭恢复原状） */
   onPreview: (zones: NavZone[] | null) => void;
   /**
    * v1.64.0：浏览器书签导入入口。
-   * 左侧竖栏移除后「导入书签」失去入口，移到本弹窗底部（会先关闭本弹窗再开导入弹窗）。
+   * 左侧竖栏移除后「导入书签」失去入口，移到本面板底部（会先关闭面板再开导入弹窗）。
    */
   onImportBookmarks?: () => void;
+  /** v1.64.2：true = 内嵌到「导航页设置」内容区（无遮罩/标题栏/拖动，两栏纵向堆叠） */
+  embedded?: boolean;
+  /**
+   * v1.64.2：保存动作外露——内嵌时面板内容很长（分区/分组/外观三段），
+   * 保存按钮固定在**外层弹窗底栏**（与「关闭」并排）比沉在滚动区末尾更好找。
+   * 每次渲染把「当前草稿的保存函数」写入该 ref，外层按钮直接调用。
+   */
+  saveRef?: React.MutableRefObject<(() => void) | null>;
 }) {
   const [draft, setDraft] = useState<NavZone[]>(() =>
     (zones || []).map((z) => {
@@ -258,11 +277,13 @@ export function NavGroupSettingsModal({
 
   // v1.53.4 防误关策略：遮罩点击不关闭；Esc 为唯一快捷关闭方式。
   // 下拉菜单 / 内联改名打开时，第一次 Esc 先收起它们，不直接关掉整个弹窗（避免丢草稿）。
+  // v1.64.2：内嵌到「导航页设置」时**不入栈** —— Esc 统一交给外层弹窗关闭，
+  // 否则两层各自注册会让一次 Esc 只收起下拉、窗口关不掉（用户体感「Esc 失效」）。
   useEscapeClose(() => {
     if (applyMenuOpen) { setApplyMenuOpen(false); return; }
     if (editingZoneId || editingGroupId) { setEditingZoneId(null); setEditingGroupId(null); return; }
-    onClose();
-  });
+    onClose?.();
+  }, 0, !embedded && !!onClose);
   // v1.55.1：内层新建弹窗优先级更高——打开时 Esc 只关内层，不丢主弹窗草稿
   useEscapeClose(() => setAddModal(null), 1, addModal !== null);
 
@@ -432,36 +453,57 @@ export function NavGroupSettingsModal({
   const canSave = draft.every(
     (z) => z.name.trim().length > 0 && z.groups.length > 0 && z.groups.every((g) => g.name.trim().length > 0),
   );
+  // v1.64.2：把「保存当前草稿」暴露给外层弹窗底栏（内嵌形态）；canSave 不满足时为空操作
+  if (saveRef) {
+    saveRef.current = () => {
+      if (!canSave) return;
+      committed.current = true;
+      onSave(draft);
+    };
+  }
 
   return (
     // v1.53.4 防误关策略：遮罩不挂 onClick，点弹窗外区域一律不关闭；仅 X / 取消 / Esc 可关
-    <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/40 p-4">
+    // v1.64.2：embedded 时不渲染遮罩与标题栏（外层「导航页设置」已提供弹窗与分类侧栏）
+    <div
+      className={
+        embedded
+          ? "space-y-4"
+          : "fixed inset-0 z-[1000] flex items-center justify-center bg-black/40 p-4"
+      }
+    >
       <div
         ref={panelRef}
-        className="bg-white rounded-2xl shadow-2xl w-full max-w-3xl max-h-[88vh] flex flex-col overflow-hidden"
-        style={{ transform: `translate(${dragOffset.x}px, ${dragOffset.y}px)` }}
+        className={
+          embedded
+            ? "space-y-4"
+            : "bg-white rounded-2xl shadow-2xl w-full max-w-3xl max-h-[88vh] flex flex-col overflow-hidden"
+        }
+        style={embedded ? undefined : { transform: `translate(${dragOffset.x}px, ${dragOffset.y}px)` }}
         onClick={(e) => e.stopPropagation()}
       >
-        {/* v1.52.6：标题栏即拖动手柄，按住拖开弹窗可观察导航页实时效果 */}
-        <div
-          onPointerDown={onDragHandlePointerDown}
-          className="flex items-center gap-2 px-5 py-3.5 border-b border-slate-100 cursor-grab active:cursor-grabbing select-none"
-          title="按住标题栏拖动弹窗，拖开即可观察导航页效果"
-        >
-          <Move size={14} className="text-slate-400 flex-shrink-0" />
-          <h3 className="text-base font-semibold text-slate-800">分区与分组设置</h3>
-          <span className="text-[11px] text-slate-400">按住可拖动</span>
-          <div className="flex-1" />
-          <button onClick={onClose} className="p-1 text-slate-400 hover:text-slate-600" title="关闭">
-            <X size={18} />
-          </button>
-        </div>
+        {/* v1.52.6：标题栏即拖动手柄，按住拖开弹窗可观察导航页实时效果（仅独立弹窗形态） */}
+        {!embedded && (
+          <div
+            onPointerDown={onDragHandlePointerDown}
+            className="flex items-center gap-2 px-5 py-3.5 border-b border-slate-100 cursor-grab active:cursor-grabbing select-none"
+            title="按住标题栏拖动弹窗，拖开即可观察导航页效果"
+          >
+            <Move size={14} className="text-slate-400 flex-shrink-0" />
+            <h3 className="text-base font-semibold text-slate-800">分区与分组设置</h3>
+            <span className="text-[11px] text-slate-400">按住可拖动</span>
+            <div className="flex-1" />
+            <button onClick={() => onClose?.()} className="p-1 text-slate-400 hover:text-slate-600" title="关闭">
+              <X size={18} />
+            </button>
+          </div>
+        )}
 
-        <div className="flex-1 overflow-hidden flex">
+        <div className={embedded ? "space-y-4" : "flex-1 overflow-hidden flex"}>
           {/* 左侧：上=分区列表，下=当前分区下的分组列表 */}
-          <div className="w-[42%] min-w-[260px] flex flex-col border-r border-slate-100 bg-slate-50/40">
+          <div className={embedded ? "space-y-3" : "w-[42%] min-w-[260px] flex flex-col border-r border-slate-100 bg-slate-50/40"}>
             {/* 左上：分区列表 */}
-            <div className="flex-1 overflow-y-auto p-3 space-y-1.5 border-b border-slate-100">
+            <div className={embedded ? "p-3 space-y-1.5 border border-slate-100 rounded-xl bg-slate-50/40" : "flex-1 overflow-y-auto p-3 space-y-1.5 border-b border-slate-100"}>
               <div className="flex items-center justify-between px-1 pb-1.5">
                 <p className="text-[11px] font-semibold tracking-wide text-slate-500 uppercase">分区（共 {draft.length} 个）</p>
                 <button
@@ -561,7 +603,7 @@ export function NavGroupSettingsModal({
             </div>
 
             {/* 左下：当前分区下的分组列表 */}
-            <div className="flex-1 overflow-y-auto p-3 space-y-1.5">
+            <div className={embedded ? "p-3 space-y-1.5 border border-slate-100 rounded-xl bg-slate-50/40" : "flex-1 overflow-y-auto p-3 space-y-1.5"}>
               <div className="flex items-center justify-between px-1 pb-1.5">
                 <p className="text-[11px] font-semibold tracking-wide text-slate-500 uppercase truncate">
                   分组（{activeZone?.name || "—"}）
@@ -647,14 +689,16 @@ export function NavGroupSettingsModal({
           </div>
 
           {/* 右侧：分区外观配置（v1.52.3 起外观归属分区，该分区下所有分组共享） */}
-          <div className="flex-1 overflow-y-auto p-4 space-y-3.5">
+          <div className={embedded ? "space-y-3.5" : "flex-1 overflow-y-auto p-4 space-y-3.5"}>
             {!activeZone ? (
               <p className="text-[12px] text-slate-400">请选择左侧分区以配置其卡片外观</p>
             ) : (
               <>
                 {/* v1.52.6：移除示意卡小样——把弹窗拖开直接看导航页真实卡片，效果与保存后一致 */}
                 <p className="text-[11px] text-slate-400">
-                  改动即时作用于导航页；按住标题栏拖开弹窗即可观察，保存后生效 · 取消恢复
+                  {embedded
+                    ? "改动即时预览到导航页，点下方「保存分区与分组」生效 · 关闭则恢复原状"
+                    : "改动即时作用于导航页；按住标题栏拖开弹窗即可观察，保存后生效 · 取消恢复"}
                 </p>
 
                 <div className="flex items-center justify-between">
@@ -913,6 +957,9 @@ export function NavGroupSettingsModal({
           </div>
         </div>
 
+        {/* v1.64.2：内嵌形态下本操作条整体不渲染 —— 导入书签与保存分区与分组
+            都由「导航页设置」底栏提供，避免同一弹窗内出现重复入口 */}
+        {!embedded && (
         <div className="flex items-center gap-2 px-5 py-3 border-t border-slate-100">
           {/* v1.64.0：左侧竖栏移除后，浏览器书签导入入口落在此处 */}
           {onImportBookmarks && (
@@ -927,7 +974,7 @@ export function NavGroupSettingsModal({
           )}
           <div className="flex-1" />
           <button
-            onClick={onClose}
+            onClick={() => onClose?.()}
             className="px-4 py-1.5 text-sm text-slate-600 border border-slate-200 rounded-lg hover:bg-slate-50"
           >
             取消
@@ -944,6 +991,7 @@ export function NavGroupSettingsModal({
             保存
           </button>
         </div>
+        )}
         {/* v1.55.1：内层新建弹窗（分区 / 分组共用）——防误关：遮罩不挂 onClick，仅 X/取消/确定/Esc 关闭；Enter 提交 */}
         {addModal && (
           <div className="fixed inset-0 z-[1010] flex items-center justify-center bg-black/40 p-4">

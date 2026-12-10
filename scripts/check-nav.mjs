@@ -121,9 +121,14 @@ ok("★ 顶栏不渲染文字版分组设置/添加项目按钮（图标 + title
   !navPage.includes("添加项目</button>"));
 ok("★ 顶栏「＋添加项目」默认归属当前分区首分组（全部视图=首个有分组的分区）",
   navPage.includes("openAddApp(defaultAddGroupId() || \"\")") && navPage.includes("defaultAddGroupId"));
-ok("★ 顶栏齿轮打开分区/分组设置并定位当前分区",
-  navPage.includes("openGroupSettings(undefined, isAll ? undefined : effectiveTab)") &&
-  navPage.includes("initialZoneId={groupSettings.initialZoneId}"));
+ok("★ v1.64.2 顶栏单入口「导航页设置」，分区与分组内嵌并保留「定位当前分区」",
+  // 顶栏入口：默认落外观与背景，但带上当前分区 → 切到「分区与分组」分类时自动选中它
+  navPage.includes("openPageSettings({ zoneId: isAll ? undefined : effectiveTab })") &&
+  navPage.includes("initialZoneId={pageSettingsZoneId}") &&
+  navPage.includes("initialTab={pageSettingsTab}") &&
+  // 原独立齿轮弹窗入口已移除
+  !navPage.includes("openGroupSettings(") &&
+  !navPage.includes("<NavGroupSettingsModal"));
 ok("★ 独立挂载 NavAppModal 并接线项目 CRUD",
   navPage.includes("<NavAppModal") && navPage.includes("handleSaveApp") && navPage.includes("onDelete={handleDeleteApp}"));
 ok("★ 项目保存保留跨分组移动语义（旧分组移除同 id）", navPage.includes("a.id !== app.id"));
@@ -318,9 +323,9 @@ ok("★ 卡片 ✎ 编辑入口仅在 editMode 渲染且常显（浏览态隐藏
   board.includes('title={`编辑「${a.name}」`}') &&
   board.includes("opacity-100") &&
   !board.includes("group-hover/card:opacity-100"));
-ok("★ 顶栏「＋添加项目」「⚙分区设置」不随 editMode 收起（始终可用）",
+ok("★ 顶栏「＋添加项目」「导航页设置」不随 editMode 收起（始终可用）",
   topbarActions.includes("openAddApp(defaultAddGroupId() || \"\")") &&
-  topbarActions.includes("openGroupSettings(undefined, isAll ? undefined : effectiveTab)"));
+  topbarActions.includes("openPageSettings({ zoneId: isAll ? undefined : effectiveTab })"));
 
 const typesSrc = read("src/types.ts");
 ok("类型 NavZone/NavGroup/NavAppItem/NavConfig 已定义", typesSrc.includes("interface NavZone") && typesSrc.includes("interface NavGroup") && typesSrc.includes("interface NavAppItem") && typesSrc.includes("NavConfig"));
@@ -485,12 +490,13 @@ ok("★ 分区设置草稿实时上抛预览，保存提交 / 取消撤销恢复
 ok("★ NavPage 渲染链走 renderZones、写操作仍走真实 zones",
   navPage.includes("const renderZones = previewZones ?? zones") &&
   navPage.includes("renderZones.flatMap") && navPage.includes("renderZones.map((z) => {") &&
-  navPage.includes("onPreview={handlePreviewZones}") &&
+  navPage.includes("onPreviewZones={handlePreviewZones}") &&
   navPage.includes("onSaveNavZones(next)") &&
   navPage.includes("useEffect(() => { setPreviewZones(null); }, [navZones])"));
 ok("★ 保存后由落盘数据撤销预览 + 请求挂起兜底回落",
   navPage.includes("setTimeout(() => setPreviewZones(null), 4000)") &&
-  navPage.includes("if (previewZones === null || groupSettings.open) return;"));
+  // v1.64.2：预览随「导航页设置」弹窗（zones 分类）生命周期，不再有独立分组弹窗的 open 标志
+  navPage.includes("if (previewZones === null || navPageSettingsOpen) return;"));
 // v1.52.6：移除弹窗内示意卡小样，改为标题栏可拖动 + 背景页实时渲染观察
 ok("★ 弹窗内实时预览小样零残留（示意卡与预览区块均已移除）",
   !gs.includes("实时预览（未保存）") && !gs.includes("PREVIEW_APPS") &&
@@ -590,6 +596,34 @@ ok("★ v1.64.1 卡片内描述占位（15px 空行）已移除：名称直接�
   !board.includes('className="h-[15px] relative"') &&
   // 描述层仍在（不能连 descBelow 一起删掉）
   board.includes("{descBelow}"));
+// ── v1.64.2 「分区与分组设置」融入「导航页设置」+ 页面设置改名 ──
+ok("★ v1.64.2 分区与分组面板可内嵌：embedded 时无遮罩/标题栏/拖动，两栏纵向堆叠",
+  gs.includes("export function NavZoneGroupSettingsPanel({") &&
+  gs.includes("embedded = false,") &&
+  // 标题栏与拖动只在独立形态渲染
+  gs.includes("{!embedded && (") &&
+  // 内嵌时最外层不是全屏遮罩（三元换行书写，逐段断言）
+  gs.includes('? "space-y-4"') &&
+  gs.includes('"fixed inset-0 z-[1000] flex items-center justify-center bg-black/40 p-4"') &&
+  // 左栏 42% 宽度只在非内嵌时生效（内嵌改纵向堆叠，避免三层侧栏）
+  gs.includes('embedded ? "space-y-3" : "w-[42%] min-w-[260px] flex flex-col border-r border-slate-100 bg-slate-50/40"') &&
+  // 内嵌时 Esc 不入栈，统一由外层弹窗关闭
+  gs.includes("}, 0, !embedded && !!onClose);") &&
+  // 内嵌时面板内不再有「取消/保存」，保存动作外露给外层底栏（saveRef）
+  gs.includes("saveRef?: React.MutableRefObject<(() => void) | null>;") &&
+  gs.includes("saveRef.current = () => {") &&
+  navSettingsModal.includes("zonesSaveRef.current?.()") &&
+  navSettingsModal.includes("saveRef={zonesSaveRef}"));
+ok("★ v1.64.2 导航页设置新增「分区与分组」分类并内嵌该面板（首个分类，标题改名「导航页设置」）",
+  navSettingsModal.includes('{ id: "zones", label: "分区与分组" },') &&
+  navSettingsModal.includes('{ id: "appearance", label: "外观与背景" },') &&
+  navSettingsModal.includes('className="text-base font-semibold text-slate-800">导航页设置</h3>') &&
+  navSettingsModal.includes('{tab === "zones" && (') &&
+  navSettingsModal.includes("<NavZoneGroupSettingsPanel") &&
+  navSettingsModal.includes("onSaveNavZones?.(z)") &&
+  // 入口可指定分类（顶栏/空态直落 zones）
+  navSettingsModal.includes("initialTab?: string;") &&
+  navSettingsModal.includes('initialTab && SETTING_CATEGORIES.some((c) => c.id === initialTab) ? initialTab : "appearance"'));
 ok("★ v1.62.0 卡片背景大小前后端贯通：类型 + 归一化白名单（60–100 默认 100）+ 弹窗滑块 + 应用到其他分区",
   typesSrc.includes("cardBgScale?: number;") &&
   navMod.includes("cardBgScale: num(z?.cardBgScale ?? g0?.cardBgScale, 60, 100, 100),") &&
@@ -667,8 +701,8 @@ if (!process.env.NAV_GATE_NEGATIVE_CHILD) {
       ),
     },
     {
-      name: "注入齿轮定位当前分区缺失回归",
-      inject: (s) => s.replace("initialZoneId={groupSettings.initialZoneId}", ""),
+      name: "注入顶栏「导航页设置」丢失当前分区定位回归",
+      inject: (s) => s.replace("initialZoneId={pageSettingsZoneId}", ""),
     },
     {
       name: "注入顶栏「添加项目」文字按钮回归",
@@ -836,7 +870,9 @@ if (!process.env.NAV_GATE_NEGATIVE_CHILD) {
     {
       name: "注入预览事务标志缺失回归（保存被误判为取消）",
       rel: "src/components/NavGroupSettingsModal.tsx",
-      inject: (s) => s.replace("committed.current = true;", ""),
+      // v1.64.2：提交标志出现两处（saveRef 外露 + 独立形态按钮），必须全量替换，
+      // 只替换第一处会让注入不彻底→漏检（负向自检假红）
+      inject: (s) => s.replaceAll("committed.current = true;", ""),
     },
     {
       name: "注入渲染链不走预览草稿回归",
