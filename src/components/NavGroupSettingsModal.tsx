@@ -47,13 +47,13 @@ const ICON_SHAPE_OPTIONS: { value: NavIconShape; label: string }[] = [
   { value: "hidden", label: "不使用图标" },
 ];
 
-/** 分区级外观默认值（v1.52.3 起外观归属分区） */
+/** 分区级外观默认值（v1.52.3 起外观归属分区；v1.61.0 尺寸对齐 FlatNas appConfig） */
 const DEFAULT_APPEARANCE = {
   cardLayout: "vertical" as const,
   cardSize: 120,
-  gridGap: 16,
-  // v1.52.20：图标/卡片 = 2/3（120 × 2/3 ≈ 80）
-  iconSize: 80,
+  gridGap: 24,
+  // v1.61.0：对齐 FlatNas —— 图标 = 卡片 × 0.4（120 → 48），卡片高 = 卡宽 × 1.067
+  iconSize: 48,
   cardStyle: "solid" as NavCardStyle,
   iconShape: "rounded" as NavIconShape,
   // v1.52.4：分区级间距（与改动前视觉一致：标签条 20 / 标题下 20 / 组间 32）
@@ -727,7 +727,7 @@ export function NavGroupSettingsModal({
                   <p className="text-xs font-medium text-slate-600">📐 布局与间距（卡片间距 / 大小 / 图标）</p>
                   <SliderRow
                     label="卡片间距"
-                    value={activeZone.gridGap ?? 16}
+                    value={activeZone.gridGap ?? 24}
                     min={0}
                     max={60}
                     unit="px"
@@ -739,12 +739,12 @@ export function NavGroupSettingsModal({
                     min={60}
                     max={240}
                     unit="px"
-                    // v1.52.20：卡片大小变化时图标联动为卡片 × 2/3（仍可用「图标大小」滑块微调）
-                    onChange={(v) => patchZone({ cardSize: v, iconSize: Math.round((v * 2) / 3) })}
+                    // v1.61.0：卡片大小变化时图标联动为卡片 × 0.4（对齐 FlatNas；仍可用「图标大小」滑块微调）
+                    onChange={(v) => patchZone({ cardSize: v, iconSize: Math.round(v * 0.4) })}
                   />
                   <SliderRow
                     label="图标大小"
-                    value={activeZone.iconSize ?? 80}
+                    value={activeZone.iconSize ?? 48}
                     min={16}
                     max={200}
                     unit="px"

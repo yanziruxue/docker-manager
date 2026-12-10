@@ -105,7 +105,9 @@ ok("★ NavPage 不再挂载/导入 NavEditor 弹窗",
 ok("★ NavEditor.tsx 文件已删除", !fs.existsSync(path.join(ROOT, "src/components/NavEditor.tsx")));
 ok("★ NavPage 无管理弹窗状态与入口", !navPage.includes("navEditing") && !navPage.includes("openEditor"));
 // v1.52.1：入口收敛顶栏图标条「编辑 | ＋添加项目 | ⚙分区/分组设置 | 页面设置」，分组行不再带 ＋/齿轮
-const topbarActions = (navPage.split('<div className="ml-auto flex items-center gap-2">')[1] || "").split("</div>")[0] || "";
+// v1.58.0：顶栏容器类名改为模板字符串（`flex items-center gap-2 ${reversed ? "mr-auto" : "ml-auto"}`）
+//          —— 原锚 `<div className="ml-auto flex items-center gap-2">` 已不存在，改按模板前半段切分
+const topbarActions = (navPage.split("`flex items-center gap-2 ${settings.topBarLayout")[1] || "").split("</div>")[0] || "";
 ok("★ 顶栏四入口顺序锁定：编辑 → ＋添加项目 → ⚙分区与分组设置 → 页面设置",
   topbarActions.includes("编辑") && topbarActions.includes("添加项目") &&
   topbarActions.includes("分区与分组设置") && topbarActions.includes("页面设置") &&
@@ -314,7 +316,7 @@ ok("★ 「全部」标签合并所有分区", navPage.includes('"__all__"') && 
 ok("★ NavBoard 支持 zoneTag（全部视图标注所属分区）", board.includes("zoneTag") && navPage.includes("zoneTag={isAll ? zone.name : undefined}"));
 ok("★ 分区下内联「添加分组」入口", navPage.includes("addGroupToZone") && navPage.includes("添加分组"));
 ok("★ 分组设置弹窗升级为分区+分组管理（新建/删除分区）", gs.includes("addZone") && gs.includes("removeZone") && gs.includes("新建分区"));
-ok("★ 服务端分区持久化：落盘 { zones } + 旧 {groups} 包裹默认分区迁移", navMod.includes("{ zones }") && navMod.includes("wrapLegacyAsZone") && navMod.includes("默认分区"));
+ok("★ 服务端分区持久化：落盘 { appearanceVersion, zones } + 旧 {groups} 包裹默认分区迁移", navMod.includes("appearanceVersion: APPEARANCE_VERSION, zones") && navMod.includes("wrapLegacyAsZone") && navMod.includes("默认分区"));
 
 // v1.52.9：自动默认分组 / 分区至少一组（保留）；v1.52.10：恢复跨分区拖放；v1.55.1：新建改弹窗预填默认名
 ok("★ 新建分区自动创建一个与分区同名的默认分组（设置弹窗）",
@@ -507,17 +509,31 @@ ok("★ v1.52.19 右键菜单关闭（点外 / Escape / 再右键）",
   navPage.includes('if (e.key === "Escape") setCtxMenu(null)') &&
   navPage.includes("onContextMenu={(e) => { e.preventDefault(); setCtxMenu(null); }}"));
 
-// ── v1.52.20：图标/卡片 = 2/3 ──
-ok("★ v1.52.20 卡片大小变化联动图标 = 卡片 × 2/3（滑块保留微调）",
-  gs.includes("cardSize: v, iconSize: Math.round((v * 2) / 3)"));
-ok("★ v1.52.20 图标默认 80 / 滑块上限 200（前端与服务端 clamp 同步）",
-  gs.includes("iconSize: 80") && gs.includes("max={200}") &&
-  navMod.includes("num(z?.iconSize ?? g0?.iconSize, 16, 200, 80)"));
-ok("★ v1.52.20 竖排卡片定高 = 卡宽 × 1.25（v1.54.0 网格模式 cardHeight 覆盖），图标区 flex-1 占约 2/3、居中偏上",
-  board.includes("const cardH = cardHeight ?? Math.round(cardSize * 1.25);") &&
+// ── v1.61.0：尺寸对齐 FlatNas appConfig（图标 = 卡宽 × 0.4 / 间距 24 / 卡高 ×1.067） ──
+ok("★ v1.61.0 卡片大小变化联动图标 = 卡片 × 0.4（照搬 FlatNas 比例，滑块保留微调）",
+  gs.includes("cardSize: v, iconSize: Math.round(v * 0.4)"));
+ok("★ v1.61.0 图标默认 48 / 滑块上限 200（前端与服务端 clamp 同步）",
+  gs.includes("iconSize: 48") && gs.includes("max={200}") &&
+  navMod.includes("num(z?.iconSize ?? g0?.iconSize, 16, 200, 48)"));
+ok("★ v1.61.0 竖排卡片定高 = 卡宽 × 1.067（FlatNas 120:128；v1.54.0 网格模式 cardHeight 覆盖），图标区 flex-1 居中",
+  board.includes("const cardH = cardHeight ?? Math.round(cardSize * 1.067);") &&
   board.includes("style={{ width: cardSize, height: cardH }}") &&
   board.includes('className="flex-1 min-h-0 w-full flex items-center justify-center relative"'));
-ok("★ v1.52.20 名称 + 描述钉在卡片底部（无描述时占位对齐；v1.54.0 内容层 relative 置于背景层上）",
+ok("★ v1.61.0 照搬 FlatNas getLayoutConfig：无背景模式卡片宽/高/间距整体 ×0.6 收缩",
+  board.includes('const isNoBg = cardStyle === "transparent" || cardStyle === "outline";') &&
+  board.includes("const modeScale = isNoBg ? 0.6 : 1;") &&
+  board.includes("const effGap = isNoBg ? Math.max(4, Math.round(gridGap * 0.6)) : gridGap;") &&
+  board.includes('const effIconSize = isNoBg && layout === "vertical" ? iconSize : Math.round(iconSize * modeScale);') &&
+  board.includes("const cellW = effCardSize + effGap;") &&
+  board.includes("const cellH = effCardH + effGap;") &&
+  board.includes("cardSize={effCardSize}") && board.includes("iconSize={effIconSize}"));
+ok("★ v1.61.0 服务端一次性布局迁移（appearanceVersion 标记 + 旧 2/3 比例改写 0.4 + 无背景恢复 solid）",
+  navMod.includes("const APPEARANCE_VERSION = 1;") &&
+  navMod.includes("Math.abs(ratio - 2 / 3) <= 0.03") &&
+  navMod.includes("cache.map(migrateZoneAppearance)") &&
+  navMod.includes("Number(parsed?.appearanceVersion ?? 0) < APPEARANCE_VERSION") &&
+  navMod.includes('z.cardStyle === "transparent" || z.cardStyle === "outline" ? "solid"'));
+ok("★ 名称 + 描述钉在卡片底部（无描述时占位对齐；v1.54.0 内容层 relative 置于背景层上）",
   board.includes('<span className="text-[13px] font-medium truncate w-full text-center px-1 relative"') &&
   board.includes('<span className="h-[15px] relative" aria-hidden="true" />'));
 ok("★ v1.52.20 编辑弹窗「分区→分组」两级联动保留（changeZone 回落首分组）",
@@ -558,8 +574,8 @@ if (!process.env.NAV_GATE_NEGATIVE_CHILD) {
     {
       name: "注入顶栏「分组设置」文字按钮回归",
       inject: (s) => s.replace(
-        '<div className="ml-auto flex items-center gap-2">',
-        '<div className="ml-auto flex items-center gap-2"><button>分组设置</button>',
+        'className={`flex items-center gap-2 ${settings.topBarLayout === "reversed" ? "mr-auto" : "ml-auto"}`}>',
+        'className={`flex items-center gap-2 ${settings.topBarLayout === "reversed" ? "mr-auto" : "ml-auto"}`}><button>分组设置</button>',
       ),
     },
     {
@@ -569,8 +585,8 @@ if (!process.env.NAV_GATE_NEGATIVE_CHILD) {
     {
       name: "注入顶栏「添加项目」文字按钮回归",
       inject: (s) => s.replace(
-        '<div className="ml-auto flex items-center gap-2">',
-        '<div className="ml-auto flex items-center gap-2"><button>添加项目</button>',
+        'className={`flex items-center gap-2 ${settings.topBarLayout === "reversed" ? "mr-auto" : "ml-auto"}`}>',
+        'className={`flex items-center gap-2 ${settings.topBarLayout === "reversed" ? "mr-auto" : "ml-auto"}`}><button>添加项目</button>',
       ),
     },
     {
@@ -622,7 +638,9 @@ if (!process.env.NAV_GATE_NEGATIVE_CHILD) {
     },
     {
       name: "注入编辑按钮缺失回归（移除 editMode 下传）",
-      inject: (s) => s.replace("editMode={editMode}", ""),
+      // v1.61.0：editMode={editMode} 现有 3 处（NavBoard / NavSearchBar / 全部视图 NavBoard），
+      // 单点 replace 删首处后仍剩 2 处、计数断言照样通过 → 负向失效。必须 replaceAll。
+      inject: (s) => s.replaceAll("editMode={editMode}", ""),
     },
     {
       name: "注入 NavBoard 不接收 editMode prop 回归",
@@ -668,9 +686,9 @@ if (!process.env.NAV_GATE_NEGATIVE_CHILD) {
       inject: (s) => s.replace("const altZone: WebuiZone = effectiveZone === \"intranet\" ? \"internet\" : \"intranet\";", ""),
     },
     {
-      name: "注入 v1.52.20 竖排卡片定高回退回归（撤销 2/3 图标区排版；v1.54.0 锚点含 cardHeight 覆盖）",
+      name: "注入 v1.61.0 竖排卡片定高回退回归（撤销图标区排版；v1.54.0 锚点含 cardHeight 覆盖）",
       rel: "src/components/NavBoard.tsx",
-      inject: (s) => s.replace("const cardH = cardHeight ?? Math.round(cardSize * 1.25);", "const cardH = 0;"),
+      inject: (s) => s.replace("const cardH = cardHeight ?? Math.round(cardSize * 1.067);", "const cardH = 0;"),
     },
     {
       name: "注入 v1.52.20 图标区 flex-1 移除回归（图标不再居中偏上）",
@@ -678,9 +696,19 @@ if (!process.env.NAV_GATE_NEGATIVE_CHILD) {
       inject: (s) => s.replace('className="flex-1 min-h-0 w-full flex items-center justify-center relative"', 'className=""'),
     },
     {
-      name: "注入 v1.52.20 图标/卡片 2/3 联动缺失回归（卡片滑块不再带动图标）",
+      name: "注入 v1.61.0 图标/卡片联动缺失回归（卡片滑块不再带动图标）",
       rel: "src/components/NavGroupSettingsModal.tsx",
-      inject: (s) => s.replace("cardSize: v, iconSize: Math.round((v * 2) / 3)", "cardSize: v"),
+      inject: (s) => s.replace("cardSize: v, iconSize: Math.round(v * 0.4)", "cardSize: v"),
+    },
+    {
+      name: "注入 v1.61.0 无背景 ×0.6 收缩算法缺失回归（卡片不缩，回到大空盒子）",
+      rel: "src/components/NavBoard.tsx",
+      inject: (s) => s.replace("const modeScale = isNoBg ? 0.6 : 1;", "const modeScale = 1;"),
+    },
+    {
+      name: "注入 v1.61.0 一次性布局迁移缺失回归（旧 2/3 比例不再升级 0.4）",
+      rel: "server/nav-groups.ts",
+      inject: (s) => s.replace("cache = cache.map(migrateZoneAppearance);", ""),
     },
     {
       name: "注入容器图标回归（重新引用 c.icon）",

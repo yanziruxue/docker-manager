@@ -128,9 +128,9 @@ function zoneAppearanceFromRaw(z: any): Record<string, unknown> {
   return {
     cardLayout: z?.cardLayout === "horizontal" || g0?.cardLayout === "horizontal" ? "horizontal" : "vertical",
     cardSize: num(z?.cardSize ?? g0?.cardSize, 60, 240, 120),
-    gridGap: num(z?.gridGap ?? g0?.gridGap, 0, 60, 16),
-    // v1.52.20：图标/卡片默认比例 2/3（默认 120/80）；上限 200 以容纳 240 × 2/3 = 160
-    iconSize: num(z?.iconSize ?? g0?.iconSize, 16, 200, 80),
+    gridGap: num(z?.gridGap ?? g0?.gridGap, 0, 60, 24),
+    // v1.61.0：图标默认 48（对齐 FlatNas appConfig.iconSize；原 2/3 比例 80 偏大）
+    iconSize: num(z?.iconSize ?? g0?.iconSize, 16, 200, 48),
     cardStyle: pick(z?.cardStyle ?? g0?.cardStyle, CARD_STYLES, "solid"),
     iconShape: pick(z?.iconShape ?? g0?.iconShape, ICON_SHAPES, "rounded"),
     // v1.52.4：分区级间距（0–120），旧数据缺字段回落为改动前的视觉值
@@ -182,8 +182,43 @@ function wrapLegacyAsZone(groupsRaw: any): Array<Record<string, unknown>> {
   return [{ id: genId(), name: "默认分区", groups, ...zoneAppearanceFromRaw({ groups: rawGroups }) }];
 }
 
+/**
+ * v1.61.0 外观布局版本标记：文件里缺该字段视为旧版（0），首次读取时执行一次性布局迁移。
+ * 迁移后写回 1，后续用户自定义不再被覆盖（幂等且只跑一次）。
+ */
+const APPEARANCE_VERSION = 1;
+
+/**
+ * v1.61.0 布局迁移（对齐 FlatNas appConfig 默认值）。
+ *
+ * 背景：旧版默认 iconSize = cardSize × 2/3（120 → 80）、gridGap = 16，卡片高 = 宽 × 1.25；
+ * FlatNas 实际默认是 iconSize = 48（120 × 0.4）、gridGap = 24、卡片高 = 宽 × 1.067，
+ * 且 showCardBackground 默认 true（有背景白卡片）。旧默认观感与 FlatNas 差异明显。
+ *
+ * 迁移规则（只动「仍处于旧默认」的字段，用户自定义过的尺寸/间距原样保留）：
+ * - iconSize：原值 ≈ cardSize × 2/3（±3% 容差）→ 改为 cardSize × 0.4
+ * - gridGap：原值恰为旧默认 16 → 24
+ * - cardStyle：无背景样式（transparent / outline）→ solid（FlatNas 默认有卡片背景）
+ */
+function migrateZoneAppearance(z: Record<string, unknown>): Record<string, unknown> {
+  const cardSize = typeof z.cardSize === "number" ? z.cardSize : 120;
+  const iconSize = typeof z.iconSize === "number" ? z.iconSize : 80;
+  const gap = typeof z.gridGap === "number" ? z.gridGap : 16;
+  // 旧默认比例 2/3 → 新比例 0.4；仅在仍处于旧比例时改写
+  const ratio = cardSize > 0 ? iconSize / cardSize : 0;
+  const nextIcon = Math.abs(ratio - 2 / 3) <= 0.03 ? Math.max(16, Math.round(cardSize * 0.4)) : iconSize;
+  const nextGap = gap === 16 ? 24 : gap;
+  const nextStyle =
+    z.cardStyle === "transparent" || z.cardStyle === "outline" ? "solid" : z.cardStyle;
+  return { ...z, iconSize: nextIcon, gridGap: nextGap, cardStyle: nextStyle };
+}
+
 function writeNavGroupsFile(zones: Array<Record<string, unknown>>): void {
-  fs.writeFileSync(NAV_GROUPS_FILE, JSON.stringify({ zones }, null, 2), { mode: 0o600 });
+  fs.writeFileSync(
+    NAV_GROUPS_FILE,
+    JSON.stringify({ appearanceVersion: APPEARANCE_VERSION, zones }, null, 2),
+    { mode: 0o600 },
+  );
 }
 
 /**
@@ -221,6 +256,12 @@ export function getNavGroups(): Array<Record<string, unknown>> {
       if (Array.isArray(parsed?.zones)) raw = parsed.zones;
       else if (Array.isArray(parsed?.groups)) raw = wrapLegacyAsZone(parsed.groups);
       cache = normalizeNavZones(raw);
+      // v1.61.0：旧文件（无 appearanceVersion 或低于当前版本）执行一次性布局迁移并立即落盘。
+      // 迁移只改「仍是旧默认」的字段，跑完后文件带上 appearanceVersion=1，此后不再触发。
+      if (Number(parsed?.appearanceVersion ?? 0) < APPEARANCE_VERSION) {
+        cache = cache.map(migrateZoneAppearance);
+        writeNavGroupsFile(cache);
+      }
     } else {
       cache = migrateFromSettings();
       // 落盘迁移结果（即使为空也写，标记已迁移，避免下次重复读 settings）

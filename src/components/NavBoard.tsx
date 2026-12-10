@@ -249,7 +249,8 @@ function AppCard({
   // v1.52.20：竖排卡片定高 = 卡宽 × 1.25；图标区占卡片约 2/3（flex-1 居中），
   // 名称 + 描述钉在底部 ⇒ 图标视觉中心位于卡片中心偏上，比例合理美观
   // v1.54.0 网格模式：cardHeight 覆盖（跨格高度）
-  const cardH = cardHeight ?? Math.round(cardSize * 1.25);
+  // v1.61.0：竖排卡高对齐 FlatNas (128/120 ≈ 1.067)；原 1.25 偏瘦长
+  const cardH = cardHeight ?? Math.round(cardSize * 1.067);
   return (
       <button
         onClick={open}
@@ -365,11 +366,29 @@ export function NavBoard({
   // v1.52.3：外观配置统一取父分区（分区级）；分组不再携带任何外观字段
   const layout = zoneCfg?.cardLayout || "vertical";
   const cardSize = zoneCfg?.cardSize || 120;
-  const gridGap = zoneCfg?.gridGap ?? 16;
-  const iconSize = zoneCfg?.iconSize || 80; // v1.52.20：默认 = 卡片 × 2/3（120 → 80）
+  const gridGap = zoneCfg?.gridGap ?? 24;
+  const iconSize = zoneCfg?.iconSize || 48; // v1.61.0：对齐 FlatNas appConfig.iconSize=48（原 80 偏大）
   // v1.51.9：分组卡片样式 / 图标形状（参照 FlatNas），缺省回落与 v1.51.8 视觉一致
   const cardStyle: NavCardStyle = zoneCfg?.cardStyle || "solid";
   const iconShape: NavIconShape = zoneCfg?.iconShape || "rounded";
+
+  // ===== v1.61.0 照搬 FlatNas getLayoutConfig：无背景模式整体收缩 0.6 =====
+  // FlatNas 语义：showCardBackground=false（等价本项目的 transparent / outline 样式）时，
+  // 卡片宽高与间距一律 ×0.6，图标保持设定值不被缩小 —— 这样「无背景」才会真正变成紧凑图标墙，
+  // 而不是「120×150 的大空盒子只放一个小图标」。此前缺这一步，所以切到无背景后布局观感没变化。
+  const isNoBg = cardStyle === "transparent" || cardStyle === "outline";
+  const modeScale = isNoBg ? 0.6 : 1;
+  // 间距：无背景时 ×0.6（下限 4）
+  const effGap = isNoBg ? Math.max(4, Math.round(gridGap * 0.6)) : gridGap;
+  // 图标：无背景 + 竖排 → 用设定值原样（FlatNas v_icon = customIconSize）；其余按 0.6 缩放
+  const effIconSize = isNoBg && layout === "vertical" ? iconSize : Math.round(iconSize * modeScale);
+  // 卡宽：基础 120 × 缩放；无背景竖排保证能装下图标 + 8px 余量
+  let effCardSize = Math.round(cardSize * modeScale);
+  if (isNoBg && layout === "vertical") effCardSize = Math.max(effCardSize, effIconSize + 8);
+  // 卡高：FlatNas 竖排 v_h/v_w = 128/120 ≈ 1.067（本项目原为 1.25 偏瘦长）
+  let effCardH = Math.round(effCardSize * 1.067);
+  // 无背景竖排：卡高至少容纳 图标 + 32px 文字区
+  if (isNoBg && layout === "vertical") effCardH = Math.max(effCardH, effIconSize + 32);
   const loc = { protocol: window.location.protocol, hostname: window.location.hostname };
   const urls = useMemo(() => apps.map((a) => resolveCardUrl(a, mode, zone, loc)), [apps, mode, zone, loc.protocol, loc.hostname]);
   // v1.52.19：右键「另一种网络模式访问」——生效分区 = 强制模式优先（lan/wan），auto 时按服务端判定；
@@ -387,8 +406,8 @@ export function NavBoard({
 
   // ===== v1.54.0 网格自由布局（#15，照搬 Infinity/FlatNas） =====
   // 格子尺寸：宽 = 卡宽 + 间距，高 = 竖排卡高 + 间距；列数固定 6（自动迁移按序填充）
-  const cellW = cardSize + gridGap;
-  const cellH = Math.round(cardSize * 1.25) + gridGap;
+  const cellW = effCardSize + effGap;
+  const cellH = effCardH + effGap;
   const GRID_COLS = 6;
   // 坐标解析：显式 grid 优先；缺省按组内序号自动分配（兼容迁移旧流式数据，零配置直接可用）
   const gridCoords = useMemo(() => {
@@ -509,8 +528,8 @@ export function NavBoard({
                 style={{
                   left: gx * cellW,
                   top: gy * cellH,
-                  width: c.w * cellW - gridGap,
-                  height: c.h * cellH - gridGap,
+                  width: c.w * cellW - effGap,
+                  height: c.h * cellH - effGap,
                   zIndex: dragging ? 30 : 1,
                   transition: dragging ? "none" : "left 150ms ease, top 150ms ease",
                   opacity: dragging ? 0.9 : 1,
@@ -524,9 +543,9 @@ export function NavBoard({
                   iconMap={iconMap}
                   url={urls[i]}
                   layout={layout}
-                  cardSize={c.w * cellW - gridGap}
-                  cardHeight={c.h * cellH - gridGap}
-                  iconSize={iconSize}
+                  cardSize={c.w * cellW - effGap}
+                  cardHeight={c.h * cellH - effGap}
+                  iconSize={effIconSize}
                   cardStyle={cardStyle}
                   iconShape={iconShape}
                   groupBg={groupBg}
@@ -551,7 +570,7 @@ export function NavBoard({
         </div>
       ) : (
         // v1.54.1：卡片墙水平居中（默认白色纯色页面上图标不再靠左，整行换行后也居中）
-        <div className="flex flex-wrap items-start justify-center" style={{ gap: gridGap }}>
+        <div className="flex flex-wrap items-start justify-center" style={{ gap: effGap }}>
           {apps.map((a, i) => {
             // 全部视图下卡片归属真实分组（由 resolveGroupOf 解析），用于拖拽跨组
             const cardGroupId = resolveGroupOf?.(a.id) || group.id;
@@ -567,8 +586,8 @@ export function NavBoard({
                 iconMap={iconMap}
                 url={urls[i]}
                 layout={layout}
-                cardSize={cardSize}
-                iconSize={iconSize}
+                cardSize={effCardSize}
+                iconSize={effIconSize}
                 cardStyle={cardStyle}
                 iconShape={iconShape}
                 groupBg={groupBg}

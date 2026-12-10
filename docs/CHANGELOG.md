@@ -18,7 +18,19 @@
 
 ---
 
-## v1.60.0 — 2026-12-09（**main 分支 · 已构建**）
+## v1.61.0 — 2026-12-10（**main 分支 · 构建中**）
+
+**布局几何对齐 FlatNas 默认（前五版只搬了配色，没搬布局算法——本次补齐）**
+
+- **根因**：FlatNas `getLayoutConfig()` 里有一条本项目此前完全缺失的布局机制——`isNoBg = showCardBackground === false` 时卡片整体 `modeScale = 0.6` 收缩（宽/高/间距 ×0.6，图标取原设定值不缩）。原实现只把 `cardStyle` 当作换背景色的开关，尺寸恒定 120×150，所以「无背景」样式下就是一只 120×150 的空盒子装一个小图标，观感与改动前毫无区别。
+- **NavBoard 照搬几何算法**：新增 `isNoBg`（transparent/outline 视为无背景）+ `modeScale`，派生 `effCardSize / effGap / effIconSize / effCardH` 并替换全部渲染点（流式 gap、网格 cellW/cellH、卡片宽高盖）。卡高比例 `1.25 → 1.067`（FlatNas v_w:v_h = 120:128）；无背景竖排时卡宽 ≥ 图标+8、卡高 ≥ 图标+32。
+- **默认值对齐 FlatNas appConfig**：`iconSize 80 → 48`（= 卡宽 × 0.4，原 2/3 比例偏大）、`gridGap 16 → 24`；分区设置里「卡片大小」滑块的图标联动同步改为 `× 0.4`。
+- **一次性布局迁移**（`server/nav-groups.ts`）：nav-groups.json 新增 `appearanceVersion` 标记。首读旧文件（版本 <1）时执行迁移并立即落盘——`iconSize` 仍为 `cardSize × 2/3`（±3% 容差）的改成 `× 0.4`；`gridGap` 恰为旧默认 16 的改成 24；`cardStyle` 为 transparent/outline 的恢复 solid（FlatNas 默认 `showCardBackground=true`）。用户自定义过的尺寸/间距原样保留；迁移幂等，只跑一次。
+- 验证：双 tsc 0 错；`check-nav` / `check-nav-flatnas` / `test:gates` 见下方构建记录。
+- **未完成 / 已知限制**：仪表盘部件（搜索栏/日历/待办/计算器/每日一言）仍默认关闭——FlatNas 默认 `showFooterStats/weatherEffectEnabled` 亦为 false，保持与官方默认一致，需在页面设置手动开启。
+- **下一步**：等用户实际升级确认观感后，再决定是否把部件默认一并打开。
+
+
 
 **照搬 FlatNas 批次 C：Empire 帝国主题 + 移动端壁纸（基于真实源码移植）**
 
