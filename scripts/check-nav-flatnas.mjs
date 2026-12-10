@@ -71,14 +71,21 @@ ok("NavBoard 卡片级背景优先于组级（effBgImage/effBgBlur/effBgMask）"
   /const effBgMask = app\.bgImage \? \(app\.bgMask \?\? 0\) : \(groupBg\?\.bgMask \?\? 0\);/.test(boardSrc));
 
 // --- #1 页面设置弹窗分类侧栏 ---
-ok("NavPageSettingsModal 分类侧栏 6 类平铺按钮（分区与分组/外观与背景/搜索栏/小组件/网格布局/网络与模式）",
+ok("NavPageSettingsModal 分类侧栏 5 类平铺按钮（分区与分组/外观与背景/小组件/网格布局/网络与模式）",
   pageModalSrc.includes("SETTING_CATEGORIES") &&
   pageModalSrc.includes("分区与分组") &&
-  pageModalSrc.includes("外观与背景") && pageModalSrc.includes("搜索栏") &&
+  pageModalSrc.includes("外观与背景") &&
   pageModalSrc.includes("小组件") && pageModalSrc.includes("网格布局") &&
   pageModalSrc.includes("网络与模式"));
-ok("NavPageSettingsModal 按 tab 条件渲染（≥6 分支，v1.64.2 增「分区与分组」）+ 弹窗加宽 max-w-2xl",
-  (pageModalSrc.match(/tab === "/g) || []).length >= 6 && pageModalSrc.includes("max-w-2xl"));
+ok("★ v1.64.5 顶部搜索栏归入「小组件」：独立的搜索栏分类已删除、搜索栏 section 只在 widgets 分支内",
+  !pageModalSrc.includes('label: "搜索栏"') &&
+  !pageModalSrc.includes('tab === "search"') &&
+  // 搜索栏开关与 widgets 分支同处一个条件分支内（顺序：搜索栏 → 时钟 → …）
+  pageModalSrc.indexOf('{tab === "widgets"') < pageModalSrc.indexOf(">顶部搜索栏</p>") &&
+  pageModalSrc.includes("searchBarEnabled"));
+ok("NavPageSettingsModal 按 tab 条件渲染（5 个内容分支，v1.64.5 合并搜索栏）+ 弹窗加宽 max-w-2xl",
+  // 只数内容分支（`{tab === "x" && (`），底栏的 `{tab === "zones" ? (` 三元不算
+  (pageModalSrc.match(/\{tab === "\w+" &&/g) || []).length === 5 && pageModalSrc.includes("max-w-2xl"));
 ok("★ v1.64.4 导航页设置弹窗定高（切换分类不再跟随内容变高变矮）",
   pageModalSrc.includes("h-[88vh] max-h-[760px]") &&
   // 定高必须配内容区滚动，否则长分类被裁切

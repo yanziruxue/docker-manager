@@ -2,8 +2,9 @@
  * 导航页「页面设置」弹窗（v1.51.8）：作用于整页外观与环境，与分组卡片设置（v1.51.7）解耦。
  * 分区：背景图片 / 壁纸轮播（v1.53.18）/ 搜索栏（v1.54.0）/ 时钟 / 天气预报 / 倒计时 / 网格布局 /
  * 环境天气效果 / 内外网默认模式 / 白昼模式。
- * v1.55.0：照搬 FlatNas SettingsModal——单列长表单改为左侧分类侧栏（外观与背景/搜索栏/小组件/网格布局/
- * 网络与模式）+ 右侧内容区，弹窗加宽 max-w-2xl。
+ * v1.55.0：照搬 FlatNas SettingsModal——单列长表单改为左侧分类侧栏 + 右侧内容区，弹窗加宽 max-w-2xl。
+ * v1.64.5：分类收敛为 5 类（分区与分组 / 外观与背景 / 小组件 / 网格布局 / 网络与模式）——
+ * 顶部搜索栏本身是小部件，原独立分类并入「小组件」，作为该分类第一块。
  * 保存经 onSave 整体落盘（服务端 normalizeNavPageSettings 兜底校验）。
  * 铁律：弹窗无下拉框、全部平铺（check-nav 锁定）。
  */
@@ -59,7 +60,7 @@ const SETTING_CATEGORIES: { id: string; label: string }[] = [
   // v1.64.2：原独立「分区与分组设置」弹窗融入本弹窗，作为首个分类（结构类设置优先）
   { id: "zones", label: "分区与分组" },
   { id: "appearance", label: "外观与背景" },
-  { id: "search", label: "搜索栏" },
+  // v1.64.5：原独立「搜索栏」分类并入「小组件」（顶部搜索栏本身也是小组件）
   { id: "widgets", label: "小组件" },
   { id: "grid", label: "网格布局" },
   { id: "network", label: "网络与模式" },
@@ -549,8 +550,8 @@ export function NavPageSettingsModal({
           </section>
           </>)}
 
-          {tab === "search" && (<>
-          {/* ===== v1.54.0 顶部搜索栏（#1，照搬 Infinity/FlatNas）：引擎平铺 + 自定义增删 ===== */}
+          {tab === "widgets" && (<>
+          {/* ===== v1.54.0 顶部搜索栏（#1）：v1.64.5 起并入「小组件」分类 ===== */}
           <section className="rounded-xl border border-slate-100 bg-slate-50/60 p-3 space-y-2">
             <div className="flex items-center justify-between">
               <p className="text-xs font-medium text-slate-600">顶部搜索栏</p>
@@ -612,9 +613,6 @@ export function NavPageSettingsModal({
               </div>
             )}
           </section>
-          </>)}
-
-          {tab === "widgets" && (<>
           {/* ===== v1.54.0 时钟/日期部件（#6） ===== */}
           <section className="rounded-xl border border-slate-100 bg-slate-50/60 p-3">
             <div className="flex items-center justify-between">
