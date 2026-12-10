@@ -521,15 +521,21 @@ ok("★ v1.61.0 竖排卡片定高 = 卡宽 × 1.067（FlatNas 120:128；v1.54.0
   board.includes("style={{ width: cardSize, height: cardH, padding:") &&
   board.includes('className="flex-1 min-h-0 w-full flex items-center justify-center relative"'));
 // v1.62.0 卡片背景大小（cardBgScale %）——背景板独立于卡片占位收缩
-ok("★ v1.62.0 卡片背景板 cardBgScale：背景从按钮本体剥离到 .nav-card-bg（inset 百分比收缩，60–100 clamp）",
+ok("★ v1.62.0 卡片背景板 cardBgScale：背景从按钮本体剥离到 .nav-card-bg（60–100 clamp）",
   board.includes("const bgScale = Math.min(100, Math.max(60, Math.round(cardBgScale ?? 100)));") &&
-  board.includes("const bgInset = (100 - bgScale) / 2;") &&
   board.includes("nav-card-bg absolute pointer-events-none rounded-2xl overflow-hidden") &&
-  board.includes('style={{ inset: `${bgInset}%` }}') &&
   board.includes("cardBgScale={cardBgScale}") &&
   // hover 反馈改挂在背景板上（group-hover 前缀），按钮本体只保留位移
   board.includes("solid: \"bg-white/95 border border-white shadow-sm group-hover:shadow-lg\",") &&
   board.includes("solid: \"hover:-translate-y-0.5\","));
+ok("★ v1.62.1 背景与内容间隔改 px 精确值：恒 BAR_BG_GAP（= 一个英文字符宽 7px），不再随缩放漂移",
+  board.includes("const BAR_BG_GAP = 7;") &&
+  board.includes("const bgInsetX = Math.round((cardSize * (1 - bgRatio)) / 2);") &&
+  board.includes("const bgInsetY = Math.round((cardH * (1 - bgRatio)) / 2);") &&
+  board.includes("padding: `${BAR_BG_GAP + bgInsetY}px ${BAR_BG_GAP + bgInsetX}px`") &&
+  board.includes("renderBgBoard(`${bgInsetX}px`, `${bgInsetY}px`)") &&
+  // 水平卡片高度由内容撑开（CSS 期不可知），仍按百分比收缩 —— 明确保留而非漏改
+  board.includes("padding: bgInset > 0 ? `calc(12px + ${bgInset}%) calc(16px + ${bgInset}%)` : undefined }"));
 ok("★ v1.62.0 卡片背景大小前后端贯通：类型 + 归一化白名单（60–100 默认 100）+ 弹窗滑块 + 应用到其他分区",
   typesSrc.includes("cardBgScale?: number;") &&
   navMod.includes("cardBgScale: num(z?.cardBgScale ?? g0?.cardBgScale, 60, 100, 100),") &&
@@ -538,8 +544,8 @@ ok("★ v1.62.0 卡片背景大小前后端贯通：类型 + 归一化白名单�
   gs.includes("cardBgScale: v") &&
   gs.includes("\"cardBgScale\", \"cardStyle\"") &&
   gs.includes("iconSize, cardBgScale, cardStyle") &&
-  // 背景板收缩时内容同步内收，避免文字甩到板外
-  board.includes("padding: bgInset > 0 ? `calc(12px + ${bgInset}%)` : undefined"));
+  // v1.62.1：文字不再自带 px-1，间隔统一由卡片 padding 承担（否则文字侧变成 7+4=11px）
+  !board.includes("text-center px-1 relative"));
 ok("★ v1.61.0 照搬 FlatNas getLayoutConfig：无背景模式卡片宽/高/间距整体 ×0.6 收缩",
   board.includes('const isNoBg = cardStyle === "transparent" || cardStyle === "outline";') &&
   board.includes("const modeScale = isNoBg ? 0.6 : 1;") &&
@@ -560,7 +566,8 @@ ok("★ v1.61.1 网格布局卡片墙水平居中（外层 flex 居中 + 内层�
   board.includes("width: GRID_COLS * cellW") &&
   board.includes('className="group/gsec w-full"'));
 ok("★ 名称 + 描述钉在卡片底部（无描述时占位对齐；v1.54.0 内容层 relative 置于背景层上）",
-  board.includes('<span className="text-[13px] font-medium truncate w-full text-center px-1 relative"') &&
+  // v1.62.1：文字去掉 px-1 —— 与背景板的间隔改由卡片 padding 统一承担（恒 BAR_BG_GAP）
+  board.includes('<span className="text-[13px] font-medium truncate w-full text-center relative"') &&
   board.includes('<span className="h-[15px] relative" aria-hidden="true" />'));
 ok("★ v1.52.20 编辑弹窗「分区→分组」两级联动保留（changeZone 回落首分组）",
   appModal.includes('setGroupId(z?.groups?.[0]?.id || "");'));

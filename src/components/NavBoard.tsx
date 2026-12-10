@@ -77,6 +77,13 @@ const CARD_MOTION_CLS: Record<NavCardStyle, string> = {
   transparent: "",
 };
 
+/**
+ * v1.62.1：背景板与卡片内容的固定间隔（px）。
+ * 取「一个英文字符宽」= 13px 字号下约 0.5em ≈ 7px —— 文字与背景板边缘的最小呼吸距离，
+ * 不随「卡片背景」滑块变化（原实现是 12px + 百分比，缩放时上下会漂到 10.4px）。
+ */
+const BAR_BG_GAP = 7;
+
 /** 图标形状（v1.51.9，与 FlatNas iconShape 枚举对齐）：仅作用于背景层，图标本体不被裁切 */
 const ICON_SHAPE_STYLE: Record<NavIconShape, CSSProperties> = {
   rounded: { borderRadius: 12 },
@@ -170,6 +177,8 @@ function AppCard({
   const motionCls = CARD_MOTION_CLS[cardStyle] || "";
   // v1.62.0 卡片背景板尺寸：60–100（%），100 = 铺满卡片占位（与原视觉完全一致）
   const bgScale = Math.min(100, Math.max(60, Math.round(cardBgScale ?? 100)));
+  // v1.62.1 水平卡片高度由内容撑开（无法在 CSS 期算 px），此分支仍按百分比收缩；
+  // 竖排分支改用 px 精确值（卡宽/卡高均已知），间隔恒定 = BAR_BG_GAP
   const bgInset = (100 - bgScale) / 2;
   // v1.58.0 悬停效果四档（照搬 FlatNas GridPanel：scale-105 / -translate-y-1 / 0_0_15px 紫光晕 / 无）
   const hoverCls =
@@ -234,12 +243,14 @@ function AppCard({
   const bgMaskPct = Math.min(90, Math.max(0, effBgMask));
 
   // ===== v1.62.0 卡片背景板：承载底色 / 描边 / 阴影 / 自定义背景图，尺寸独立于卡片占位 =====
-  // 背景板绝对定位 + inset 百分比收缩（60–100%），内容（图标/文字）仍按卡片占位排布。
-  // 100% 时 inset:0，与改造前逐像素一致。
-  const bgBoard = (
+  // v1.62.1：间隔改 px 精确计算。原用百分比时 padding 以「宽度」为基准、背景板上下 inset 以「高度」
+  // 为基准，两者基准不同 ⇒ 上下间隔随缩放缩水 0.8~1.6px（60% 时降到 10.4px）。改 px 后
+  // 「背景板 → 内容」间隔恒为 BAR_BG_GAP（= 一个英文字符宽），不再随缩放漂移。
+  // insetX/insetY 由调用方按实际卡宽/卡高算好传入（竖排两个维度均已知）。
+  const renderBgBoard = (insetX: string, insetY: string) => (
     <span
       className={`nav-card-bg absolute pointer-events-none rounded-2xl overflow-hidden ${styleCls}`}
-      style={{ inset: `${bgInset}%` }}
+      style={{ top: insetY, bottom: insetY, left: insetX, right: insetX }}
       aria-hidden="true"
     >
       {hasCardBg && (
@@ -253,6 +264,7 @@ function AppCard({
       )}
     </span>
   );
+  const bgRatio = bgScale / 100;
 
   if (layout === "horizontal") {
     return (
@@ -267,7 +279,7 @@ function AppCard({
         className={`nav-card group relative flex items-center gap-3 px-4 py-3 rounded-2xl ${motionCls} ${hoverCls} ${editMode ? "ring-2 ring-blue-400/50 cursor-move" : ""} transition-all disabled:opacity-50 disabled:cursor-not-allowed flex-shrink-0`}
         style={{ width: cardSize + 56, padding: bgInset > 0 ? `calc(12px + ${bgInset}%) calc(16px + ${bgInset}%)` : undefined }}
       >
-      {bgBoard}
+      {renderBgBoard(`${bgInset}%`, `${bgInset}%`)}
         {iconBlock}
         <div className="min-w-0 flex-1 relative">
           <div className="text-[13px] font-medium truncate" style={{ color: titleColor }}>{app.name}</div>
@@ -284,9 +296,11 @@ function AppCard({
   // 名称 + 描述钉在底部 ⇒ 图标视觉中心位于卡片中心偏上，比例合理美观
   // v1.54.0 网格模式：cardHeight 覆盖（跨格高度）
   // v1.62.0：竖排卡高对齐 FlatNas (128/120 ≈ 1.067)；原 1.25 偏瘦长
-  // 背景板收缩时（bgInset > 0）内容同步内收：padding = 基础 12px + 收缩量，
-  // 保证图标与文字始终落在背景板内；100% 时 style 不设 padding，沿用 p-3 原样
+  // v1.62.1：背景板与内容间隔改 px 精确值——背景板按 bgRatio 等比收缩，四边 inset 由卡宽/卡高
+  // 直接算出；内容 padding = BAR_BG_GAP + 同量 inset ⇒ 间隔恒为 BAR_BG_GAP（不随缩放漂移）
   const cardH = cardHeight ?? Math.round(cardSize * 1.067);
+  const bgInsetX = Math.round((cardSize * (1 - bgRatio)) / 2);
+  const bgInsetY = Math.round((cardH * (1 - bgRatio)) / 2);
   return (
       <button
         onClick={open}
@@ -297,17 +311,17 @@ function AppCard({
         onDragStart={(e) => { if (onCardDragStart) { e.stopPropagation(); onCardDragStart(app.id, groupForDnd || ""); } }}
         onDragEnd={() => onCardDragEnd?.()}
         className={`nav-card group relative flex flex-col items-center p-3 rounded-2xl ${motionCls} ${hoverCls} ${editMode ? "ring-2 ring-blue-400/50 cursor-move" : ""} transition-all disabled:opacity-50 disabled:cursor-not-allowed flex-shrink-0`}
-      style={{ width: cardSize, height: cardH, padding: bgInset > 0 ? `calc(12px + ${bgInset}%)` : undefined }}
+      style={{ width: cardSize, height: cardH, padding: `${BAR_BG_GAP + bgInsetY}px ${BAR_BG_GAP + bgInsetX}px` }}
     >
-      {bgBoard}
+      {renderBgBoard(`${bgInsetX}px`, `${bgInsetY}px`)}
       {/* 图标区：占据名称之上的全部剩余空间（约卡片 2/3），图标在其中水平垂直居中；
           v1.54.0 iframe 卡片（#14）：图标区替换为 <iframe sandbox> 网页嵌入 */}
       <span className="flex-1 min-h-0 w-full flex items-center justify-center relative">
         {embedFrame || iconBlock}
       </span>
-      <span className="text-[13px] font-medium truncate w-full text-center px-1 relative" style={{ color: titleColor }}>{app.name}</span>
+      <span className="text-[13px] font-medium truncate w-full text-center relative" style={{ color: titleColor }}>{app.name}</span>
       {subtitle ? (
-        <span className="text-[11px] text-slate-400 truncate w-full text-center px-1 relative">{subtitle}</span>
+        <span className="text-[11px] text-slate-400 truncate w-full text-center relative">{subtitle}</span>
       ) : (
         <span className="h-[15px] relative" aria-hidden="true" />
       )}
