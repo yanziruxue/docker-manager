@@ -78,6 +78,7 @@ import { YamlEditor } from "../components/YamlEditor";
 import { EnvEditor } from "../components/EnvEditor";
 import { LogTerminal } from "../components/LogTerminal";
 import { StackContainersModal } from "../components/StackContainersModal";
+import { sortStacks } from "../lib/stack-sort";
 
 /* ---------------- 堆栈图标：SVG 代码支持 ----------------
  * 图标字段（settings.iconUrl）本质是一个图片 URL 字符串，后端原样存进 meta.icon，
@@ -351,8 +352,8 @@ interface StacksProps {
 export function Stacks({ stacks, loading, error, engineId, onRefresh, menuLanguage = "zh", tagLibrary = [], onCreateTag, defaultVisibleColumns, defaultSubColumns, autoCloseDelay = 5, composeTemplates = [], autoDetectWebui = true, onOpenContainerDetail, lockTableHeader = true }: StacksProps) {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
-  // 排序：默认按堆栈名称升序；名称/状态/标签/容器数 列头可点击切换
-  const [sortKey, setSortKey] = useState<"name" | "status" | "tags" | "containers">("name");
+  // 排序（v1.65.5）：默认按状态（运行中 > 重启中 > 执行中 > 已停止），同状态内按堆栈名称升序；列头可点击切换
+  const [sortKey, setSortKey] = useState<"name" | "status" | "tags" | "containers">("status");
   const [sortDir, setSortDir] = useState<1 | -1>(1);
   // 堆栈管理页 列显隐（来自系统设置 → 列显隐 → 堆栈管理）：控制主页主表格列
   type StackColumnKey = "icon" | "name" | "status" | "tags" | "containers" | "uptime" | "update";
@@ -631,30 +632,17 @@ export function Stacks({ stacks, loading, error, engineId, onRefresh, menuLangua
   };
 
   const filtered = useMemo(() => {
-    // 状态排序权重：running < partial < stopped < error < updating
-    const statusRank: Record<string, number> = { running: 0, partial: 1, restarting: 1, stopped: 2, paused: 2, error: 3, updating: 4 };
     const list = stacks.filter((s) => {
       const matchSearch = s.name.toLowerCase().includes(search.toLowerCase()) || s.description.toLowerCase().includes(search.toLowerCase());
       const matchStatus = statusFilter === "all" || s.status === statusFilter;
       return matchSearch && matchStatus;
     });
-    // 排序（默认名称升序；点击列头切换）
-    list.sort((a, b) => {
-      let cmp = 0;
-      if (sortKey === "name") cmp = a.name.localeCompare(b.name, "zh");
-      else if (sortKey === "status") cmp = (statusRank[a.status] ?? 99) - (statusRank[b.status] ?? 99);
-      else if (sortKey === "tags") {
-        const join = (s: Stack) => collectStackTags(s).map((t) => t.name).join(" ").toLowerCase();
-        cmp = join(a).localeCompare(join(b), "zh");
-        if (cmp === 0) cmp = collectStackTags(a).length - collectStackTags(b).length;
-      } else if (sortKey === "containers") {
-        cmp = (a.totalContainers - b.totalContainers) || (a.runningContainers - b.runningContainers);
-      }
-      // 二级排序：名称永远升序（保证稳定、可预期）
-      if (cmp === 0) cmp = a.name.localeCompare(b.name, "zh");
-      return cmp * sortDir;
+    // 排序（v1.65.5）：默认状态排序（运行中 > 重启中 > 执行中 > 已停止），同状态内按名称升序
+    return sortStacks(list, sortKey, sortDir, {
+      tagsText: (s) => collectStackTags(s).map((t) => t.name).join(" ").toLowerCase(),
+      tagCount: (s) => collectStackTags(s).length,
+      containerCount: (s) => [s.totalContainers, s.runningContainers],
     });
-    return list;
   }, [stacks, search, statusFilter, sortKey, sortDir]);
 
   const toggleSelect = (id: string) => {

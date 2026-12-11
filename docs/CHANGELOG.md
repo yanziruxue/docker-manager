@@ -18,6 +18,26 @@
 
 ---
 
+## v1.65.5 — 2026-12-11（main 分支）
+
+**堆栈管理默认按状态排序，同状态内按堆栈名称（首字母 / 拼音）升序**
+
+**已完成**
+- 需求：堆栈列表默认按名称升序，运行中的堆栈可能被压在最后；改为**默认状态排序**，且同一状态内按名称升序。
+- 新增 `src/lib/stack-sort.ts`（纯函数，供页面与门禁共用）：
+  - `STACK_STATUS_RANK`：`running 0 > restarting 1 > updating 2 > partial 3 > paused 4 > stopped 5 > error 6`（未登记状态落 99 排最后）；
+  - `compareStackName`：`localeCompare("zh", { numeric: true })`——中文按拼音、英文按字母、数字自然序（`stack2` 在 `stack10` 前）；
+  - `sortStacks(list, key, dir, accessors)`：status 列按权重，**同状态内恒按名称升序（不随列头方向反转）**；其余列主键按 dir、主键相等时名称升序。
+- `src/pages/Stacks.tsx`：`sortKey` 默认值 `"name"` → `"status"`；`filtered` 的 useMemo 内联排序（含局部 statusRank 权重表）改为调用 `sortStacks`，标签/容器数比较通过 accessors 注入。
+- `scripts/check-stack-create.mjs`：33 → **43 PASS**——esbuild 编译 `stack-sort.ts` 后真跑排序（状态四档顺序、同状态名称升序、反向列头仍名称升序、自然序、中文拼音、未登记状态垫底）+ 页面接线断言 + 1 条负向（把 `restarting` 权重改 9 后顺序断言必失效）。
+
+**未完成 / 已知限制**
+- 「执行中」对应堆栈状态 `updating`（更新/部署中）；容器级「重启中」不参与堆栈级排序。
+- 状态列头点击反向时，同级名称仍升序（有意为之）；如需「整列完全反向」得另加开关。
+
+**下一步**
+- 无（如后续需要记住用户选择的排序，可落到系统设置）。
+
 ## v1.65.4 — 2026-12-11（main 分支）
 
 **容器管理右键 → 编辑堆栈（只读查看，零写入）**

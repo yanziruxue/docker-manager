@@ -156,5 +156,53 @@ ok("COMPOSE/.ENV 编辑器支持 readOnly 透传",
 ok("只读表单样式 .ro-view 已定义（button/select/input/textarea 不可交互）",
   /\.ro-view button,[\s\S]{0,200}pointer-events: none !important/.test(cssSrc));
 
+/* ---------- ⑦ 堆栈列表默认排序（v1.65.5）：状态优先，同状态按名称升序 ---------- */
+const sortLibSrc = fs.readFileSync(path.join(ROOT, "src", "lib", "stack-sort.ts"), "utf-8");
+const acc = {
+  tagsText: (s) => (s.tags || []).join(" "),
+  tagCount: (s) => (s.tags || []).length,
+  containerCount: (s) => [s.total || 0, s.running || 0],
+};
+async function buildSort(source) {
+  const b = await esbuild.build({
+    stdin: { contents: source, loader: "ts", resolveDir: path.join(ROOT, "src") },
+    bundle: true, write: false, platform: "node", format: "esm", target: "node20",
+  });
+  return import("data:text/javascript;base64," + Buffer.from(b.outputFiles[0].text).toString("base64"));
+}
+const sortMod = await buildSort(sortLibSrc);
+const names = (arr) => arr.map((s) => s.name);
+
+const mixed = [
+  { name: "beta", status: "stopped" },
+  { name: "charlie", status: "running" },
+  { name: "alpha", status: "restarting" },
+  { name: "delta", status: "updating" },
+];
+eq("默认状态排序：运行中 > 重启中 > 执行中 > 已停止",
+  names(sortMod.sortStacks(mixed, "status", 1, acc)), ["charlie", "alpha", "delta", "beta"]);
+eq("同状态内按名称升序（首字母）",
+  names(sortMod.sortStacks([{ name: "zeta", status: "running" }, { name: "alpha", status: "running" }, { name: "mike", status: "running" }], "status", 1, acc)),
+  ["alpha", "mike", "zeta"]);
+eq("状态列头反向时同状态仍按名称升序（不被 dir 带反）",
+  names(sortMod.sortStacks([{ name: "zeta", status: "running" }, { name: "alpha", status: "running" }, { name: "beta", status: "stopped" }], "status", -1, acc)),
+  ["beta", "alpha", "zeta"]);
+eq("名称自然序：stack2 排在 stack10 前", sortMod.compareStackName("stack2", "stack10") < 0, true);
+eq("中文按拼音排序（阿 < 百）", sortMod.compareStackName("阿里", "百度") < 0, true);
+eq("未登记状态排在最后",
+  names(sortMod.sortStacks([{ name: "weird", status: "unknown" }, { name: "err", status: "error" }, { name: "run", status: "running" }], "status", 1, acc)),
+  ["run", "err", "weird"]);
+ok("Stacks 页面默认排序为状态（sortKey 初始值 status）",
+  /useState<"name" \| "status" \| "tags" \| "containers">\("status"\)/.test(src));
+ok("Stacks 页面排序走 sortStacks（页面不再内联权重表）",
+  src.includes("sortStacks(list, sortKey, sortDir") && !src.includes("const statusRank"));
+
+/** 负向：把「重启中」权重排到「异常」之后，上面的状态顺序断言必须失效 */
+const badSortSrc = sortLibSrc.replace("restarting: 1,", "restarting: 9,");
+ok("负向素材注入成功（restarting 权重被改）", badSortSrc !== sortLibSrc);
+const badSortMod = await buildSort(badSortSrc);
+ok("负向：权重表被改后状态顺序断言不再成立",
+  JSON.stringify(names(badSortMod.sortStacks(mixed, "status", 1, acc))) !== JSON.stringify(["charlie", "alpha", "delta", "beta"]));
+
 console.log(`结果: PASS=${pass} FAIL=${fail}`);
 if (fail) process.exit(1);
