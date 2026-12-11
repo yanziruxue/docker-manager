@@ -37,6 +37,10 @@ interface NavPageProps {
   navPageSettings: NavPageSettings;
   /** 导航页「页面设置」落盘回调 */
   onSaveNavPageSettings: (s: NavPageSettings) => void;
+  /** 卡片描述显隐切换（v1.65.6：纯会话内状态，不落盘，刷新即回隐藏） */
+  onToggleCardDesc: () => void;
+  /** 当前是否显示卡片描述（会话内 state，来自 App；不进页面设置、不落盘） */
+  showCardDesc: boolean;
 }
 
 /** 项目弹窗状态：initial=null 为新增，否则为编辑；groupId 为新增时默认归属分组 */
@@ -48,7 +52,7 @@ interface AppModalState {
 
 const APP_MODAL_CLOSED: AppModalState = { open: false, initial: null };
 
-export function NavPage({ navZones, onSaveNavZones, containers, navPageSettings, onSaveNavPageSettings }: NavPageProps) {
+export function NavPage({ navZones, onSaveNavZones, containers, navPageSettings, onSaveNavPageSettings, onToggleCardDesc, showCardDesc }: NavPageProps) {
   const zones = navZones || [];
   const settings = navPageSettings || {};
   // v1.52.5：分区设置弹窗草稿预览（null=不预览）。所有渲染取 renderZones，所有写操作仍取真实 zones。
@@ -656,17 +660,17 @@ export function NavPage({ navZones, onSaveNavZones, containers, navPageSettings,
           >
             <SlidersHorizontal size={15} />
           </button>
-          {/* v1.63.0：卡片描述显隐（右上角最外侧）——默认隐藏；开启后卡片内不再显示描述，
-              描述以单行形式移到卡片占位之外的正下方 */}
+          {/* v1.63.0：卡片描述显隐（右上角最外侧）——v1.65.6 起为**会话内临时开关**：
+              开启后描述单行显示在卡片占位之外的正下方；刷新页面回到隐藏，不写任何存储 */}
           <button
-            onClick={() => onSaveNavPageSettings({ ...navPageSettings, showCardDesc: settings.showCardDesc !== true })}
+            onClick={onToggleCardDesc}
             className={`w-8 h-8 rounded-full flex items-center justify-center shadow-sm backdrop-blur-sm hover:scale-105 transition-all ${
-              settings.showCardDesc === true
+              showCardDesc
                 ? "bg-fuchsia-600 text-white hover:bg-fuchsia-700"
                 : "bg-white/85 text-fuchsia-600 hover:bg-white"
             }`}
-            title={settings.showCardDesc === true ? "隐藏卡片描述（当前：卡片下方显示）" : "显示卡片描述（显示在卡片下方）"}
-            aria-pressed={settings.showCardDesc === true}
+            title={showCardDesc ? "隐藏卡片描述（当前：卡片下方显示）" : "显示卡片描述（显示在卡片下方）"}
+            aria-pressed={showCardDesc}
           >
             <AlignLeft size={15} />
           </button>
@@ -749,7 +753,7 @@ export function NavPage({ navZones, onSaveNavZones, containers, navPageSettings,
                 gridEnabled={NAV_GRID_FREE_LAYOUT}
                 onGridMove={handleGridMove}
                 hoverEffect={settings.hoverEffect || "scale"}
-                showCardDesc={settings.showCardDesc === true}
+                showCardDesc={showCardDesc}
                 descOnDark={descOnDark}
               />
             ))

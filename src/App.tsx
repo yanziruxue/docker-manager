@@ -99,29 +99,12 @@ function readStoredPage(): PageKey | null {
 }
 
 /**
- * 卡片描述显隐（v1.64.1）——「本机显示偏好」，localStorage 即时真源。
+ * 卡片描述显隐（v1.65.6）——**纯会话内临时开关，不落盘**。
  *
- * v1.63.0 只存服务端 pageSettings.showCardDesc：顶栏按钮点击是**异步 PUT**，
- * 用户点完立刻刷新（或 PUT 因网络/鉴权失败）时状态就丢了，表现为「刷新后恢复隐藏」。
- * 现改为：**本地同步落盘（零网络、刷新即恢复）** + 服务端镜像（跨浏览器/跨设备兜底）。
- * 读取优先级：本地有值 → 用本地；本地无值 → 回落服务端镜像。
+ * 需求：顶栏「描述显隐」只是临时查看用，刷新页面（或重进导航页）必须回到隐藏状态。
+ * 因此不写 localStorage、也不写服务端 pageSettings：App 内 state 初始 false，
+ * 点击只改本机内存，刷新即复位。页面设置里也不再暴露该字段（历史配置键读取时自动剥离）。
  */
-const NAV_DESC_STORAGE_KEY = "dmgr.navShowCardDesc";
-function readNavDescPref(): boolean | null {
-  try {
-    const v = localStorage.getItem(NAV_DESC_STORAGE_KEY);
-    return v === "1" ? true : v === "0" ? false : null;
-  } catch {
-    return null;
-  }
-}
-function writeNavDescPref(on: boolean): void {
-  try {
-    localStorage.setItem(NAV_DESC_STORAGE_KEY, on ? "1" : "0");
-  } catch {
-    /* 隐私模式 / 禁用存储：忽略，仍走服务端镜像 */
-  }
-}
 
 export default function App() {
   const [page, setPage] = useState<PageKey>(() => readStoredPage() ?? "dashboard");
@@ -147,9 +130,8 @@ export default function App() {
   const [navZones, setNavZones] = useState<NavZone[]>([]);
   // 导航页「页面设置」（v1.51.8：整页外观/环境，独立 state，不借道 settings / SystemSettings）
   const [navPageSettings, setNavPageSettings] = useState<NavPageSettings>({});
-  // 卡片描述显隐（v1.64.1）：本机偏好单独成 state —— 同步从 localStorage 取初值，
-  // 刷新后第一帧即恢复用户上次选择，不等服务端 GET 往返（原实现要等网络，慢/失败就「恢复隐藏」）
-  const [navShowCardDesc, setNavShowCardDesc] = useState<boolean>(() => readNavDescPref() === true);
+  // v1.65.6：描述显隐只在本会话内有效（初始隐藏，刷新即复位），不写 localStorage / 服务端
+  const [navShowCardDesc, setNavShowCardDesc] = useState<boolean>(false);
   // v1.65.0 导航页顶栏自动收起：仅导航页生效，受「导航页设置 → 外观与背景」开关控制（默认开）。
   // 顶栏以 fixed 覆盖层呈现——收起时整体上移离场、页面铺满，滑出时覆盖在内容之上（不推挤布局）。
   const navTopBarAutoHide = page === "navigation" && navPageSettings.topBarAutoHide !== false;
@@ -419,10 +401,8 @@ export default function App() {
         if (versionInfo?.version) setRuntimeVersion(versionInfo.version);
         setNavZones(navGroupsData || []);
         setNavPageSettings(navPageSettingsData || {});
-        // 描述显隐（v1.64.1）：本地无记录时才采纳服务端镜像；本地有值 = 本机偏好优先
-        if (readNavDescPref() === null && (navPageSettingsData as NavPageSettings | null)?.showCardDesc === true) {
-          setNavShowCardDesc(true);
-        }
+        // 描述显隐（v1.65.6）：不采纳服务端历史值，每次进入都从「隐藏」开始
+        setNavShowCardDesc(false);
         // 登录后默认显示页面（v1.42.9）：仅在登录态就绪、settings 已加载时跳转一次。
         // v1.50.7：sessionStorage 已有会话页面记录（刷新/会话内重登）时优先恢复刷新前页面，
         // 仅全新会话（新开标签、无记录）才落到设置里的默认页面。
@@ -801,20 +781,14 @@ export default function App() {
   );
 
   // 导航页「页面设置」落盘（v1.51.8：独立通道，不借道 settings / SystemSettings）
-  // v1.64.1：showCardDesc 的真源是 navShowCardDesc（本地即时偏好），这里只做服务端镜像
+  // v1.65.6：showCardDesc 已从页面设置下线（顶栏按钮为会话内临时开关），这里不再处理该字段
   const handleSaveNavPageSettings = useCallback(
     (s: NavPageSettings) => {
-      // 描述显隐：先同步写本地 + 立即改 state —— 不动网络，刷新/断网/点完就刷都不会回退
-      if (typeof s.showCardDesc === "boolean") {
-        writeNavDescPref(s.showCardDesc);
-        setNavShowCardDesc(s.showCardDesc);
-      }
       // 其余字段乐观更新：点击即反映，不等往返
       setNavPageSettings((prev) => ({ ...prev, ...s }));
       void saveNavPageSettingsApi(s)
         .then((data) => {
-          // 服务端返回的是归一化结果（关闭时为删键），直接作为页面设置权威值；
-          // showCardDesc 不从这里回写，始终由 navShowCardDesc 提供 ⇒ 不会因删键而「恢复隐藏」
+          // 服务端返回的是归一化结果，直接作为页面设置权威值
           setNavPageSettings(data);
         })
         .catch((err) => {
@@ -824,11 +798,8 @@ export default function App() {
     [],
   );
 
-  // 导航页渲染用的页面设置视图：showCardDesc 由本机偏好 state 覆盖（v1.64.1）
-  const navPageSettingsView = useMemo(
-    () => ({ ...navPageSettings, showCardDesc: navShowCardDesc }),
-    [navPageSettings, navShowCardDesc],
-  );
+  // 导航页渲染用的页面设置：v1.65.6 起描述显隐已从页面设置中剥离，直接透传服务端值
+  const navPageSettingsView = navPageSettings;
 
   // 标签库新建标签（v1.49.2）：堆栈 LABELS 标签选择器输入无匹配时「+ 新建」直达，
   // 随机色 + id 与系统设置「标签管理」同规则，落盘后同步本地 settings 状态
@@ -1117,6 +1088,8 @@ export default function App() {
               containers={containers}
               navPageSettings={navPageSettingsView}
               onSaveNavPageSettings={handleSaveNavPageSettings}
+              onToggleCardDesc={() => setNavShowCardDesc((v) => !v)}
+              showCardDesc={navShowCardDesc}
             />
           )}
           {page === "containers" && (

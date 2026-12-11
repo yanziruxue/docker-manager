@@ -559,16 +559,28 @@ ok("★ v1.62.1 背景与内容间隔改 px 精确值：恒 BAR_BG_GAP（= 一�
   board.includes("renderBgBoard(`${bgInsetX}px`, `${bgInsetY}px`)") &&
   // 水平卡片高度由内容撑开（CSS 期不可知），仍按百分比收缩 —— 明确保留而非漏改
   board.includes("padding: bgInset > 0 ? `calc(12px + ${bgInset}%) calc(16px + ${bgInset}%)` : undefined }"));
-// ── v1.63.0 卡片描述显隐（顶栏右上角按钮 → 描述移到卡片下方）──
+// ── v1.65.6 描述显隐 = 会话内临时开关（不落盘，刷新即回隐藏）──
 const navPageSettingsSrv = read("server/nav-page-settings.ts");
-ok("★ v1.63.0 描述显隐前后端贯通：默认关 + 顶栏按钮切换 + 服务端白名单 + 页面设置 draft 不丢字段",
-  typesSrc.includes("showCardDesc?: boolean;") &&
-  navPage.includes("showCardDesc={settings.showCardDesc === true}") &&
-  navPage.includes("onSaveNavPageSettings({ ...navPageSettings, showCardDesc: settings.showCardDesc !== true })") &&
+ok("★ v1.65.6 描述显隐不落盘：页面设置/服务端白名单/弹窗 draft 全部无该字段，顶栏按钮只改会话内 state",
+  !typesSrc.includes("showCardDesc?: boolean;") &&
+  !navPageSettingsSrv.includes("showCardDesc") &&
+  !navSettingsModal.includes("showCardDesc") &&
+  // 顶栏按钮走本地回调，不再走「保存页面设置」通道
+  navPage.includes("onClick={onToggleCardDesc}") &&
+  !navPage.includes("showCardDesc: settings.showCardDesc !== true") &&
+  // 显隐值由 App 以独立 prop 传入（不再挂在页面设置上）
+  navPage.includes("showCardDesc: boolean;") &&
+  navPage.includes("showCardDesc={showCardDesc}") &&
   navPage.includes("<AlignLeft size={15} />") &&
-  navPageSettingsSrv.includes("if (o.showCardDesc === true) out.showCardDesc = true;") &&
-  // ★ 页面设置弹窗保存的是白名单最小集 draft，漏这一行 ⇒ 保存页面设置会把描述开关重置掉
-  navSettingsModal.includes("showCardDesc: initial.showCardDesc ?? false,"));
+  appSrc.includes("showCardDesc={navShowCardDesc}") &&
+  appSrc.includes("onToggleCardDesc={() => setNavShowCardDesc((v) => !v)}"));
+ok("★ v1.65.6 刷新后必回隐藏：state 初值 false + 加载后显式复位，零 localStorage、零服务端镜像",
+  /\/\/ v1\.65\.6：描述显隐只在本会话内有效[^\n]*\n\s*const \[navShowCardDesc, setNavShowCardDesc\] = useState<boolean>\(false\);/.test(appSrc) &&
+  /setNavPageSettings\(navPageSettingsData \|\| \{\}\);\s*\/\/[^\n]*\n\s*setNavShowCardDesc\(false\);/.test(appSrc) &&
+  !appSrc.includes("NAV_DESC_STORAGE_KEY") &&
+  !appSrc.includes("readNavDescPref") &&
+  !appSrc.includes("writeNavDescPref") &&
+  !appSrc.includes("navPageSettingsData as NavPageSettings | null)?.showCardDesc"));
 ok("★ v1.63.0 卡片内不再渲染描述，描述单行显示在卡片占位之外的正下方（absolute top-full，默认隐藏；v1.65.1 文字颜色随背景亮度内联）",
   board.includes("const descBelow = showCardDesc && subtitle ? (") &&
   board.includes('className="absolute left-0 right-0 top-full mt-[3px] text-[11px] text-center truncate pointer-events-none"') &&
@@ -576,22 +588,7 @@ ok("★ v1.63.0 卡片内不再渲染描述，描述单行显示在卡片占位�
   board.includes("showCardDesc={showCardDesc}") &&
   // 描述已移出卡片：卡片内不应再有 whitespace-pre-line（原多行描述容器）
   !board.includes("whitespace-pre-line"));
-// ── v1.64.1 描述显隐本机持久化 + 卡片内占位移除 ──
-ok("★ v1.64.1 描述显隐改「本地即时真源 + 服务端镜像」：刷新/断网/点完即刷都不会恢复隐藏",
-  // 本地读写函数与键名
-  appSrc.includes('const NAV_DESC_STORAGE_KEY = "dmgr.navShowCardDesc";') &&
-  appSrc.includes("function readNavDescPref(): boolean | null {") &&
-  appSrc.includes("function writeNavDescPref(on: boolean): void {") &&
-  // 初值同步读本地（第一帧即恢复，不等 GET 往返）
-  appSrc.includes("useState<boolean>(() => readNavDescPref() === true)") &&
-  // 保存时先本地落盘 + 立即改 state，再异步镜像服务端
-  appSrc.includes("writeNavDescPref(s.showCardDesc);") &&
-  appSrc.includes("setNavShowCardDesc(s.showCardDesc);") &&
-  // 服务端返回（关闭时为删键）不得把本机偏好覆盖回隐藏 —— 渲染走合成视图
-  appSrc.includes("const navPageSettingsView = useMemo(") &&
-  appSrc.includes("navPageSettings={navPageSettingsView}") &&
-  // 初始化仅在本地无记录时采纳服务端镜像
-  appSrc.includes("if (readNavDescPref() === null && (navPageSettingsData as NavPageSettings | null)?.showCardDesc === true) {"));
+// ── v1.64.1 卡片内描述占位移除（v1.65.6 起显隐本身不再持久化，见上两条）──
 ok("★ v1.64.1 卡片内描述占位（15px 空行）已移除：名称直接贴卡片底部内边距",
   !board.includes('className="h-[15px]"') &&
   !board.includes('className="h-[15px] relative"') &&
@@ -1045,6 +1042,14 @@ if (!process.env.NAV_GATE_NEGATIVE_CHILD) {
       name: "注入编辑态沿用已有自托管状态丢失回归",
       rel: "src/components/NavAppModal.tsx",
       inject: (s) => s.replaceAll('useState<boolean>(initial ? initial.kind !== "ext" : false)', 'useState<boolean>(false)'),
+    },
+    // v1.65.6：描述显隐是会话内临时开关，刷新必须回隐藏（任何回读存储都算回归）
+    {
+      name: "注入描述显隐回读 localStorage 回归（刷新后仍显示描述）",
+      rel: "src/App.tsx",
+      inject: (s) => s.replace(
+        "const [navShowCardDesc, setNavShowCardDesc] = useState<boolean>(false);",
+        'const [navShowCardDesc, setNavShowCardDesc] = useState<boolean>(() => localStorage.getItem("dmgr.navShowCardDesc") === "1");'),
     },
   ];
   for (const c of cases) {

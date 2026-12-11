@@ -127,9 +127,6 @@ function normalizeNavPageSettings(v: any): Record<string, unknown> {
   if (mbg) out.mobileBgImage = mbg;
   const mblur = num(o.mobileBgBlur, 0, 40, 0);
   if (mblur > 0) out.mobileBgBlur = mblur;
-  // ===== v1.63.0 卡片描述显隐（顶栏按钮切换）：默认关，仅显式 true 落键；
-  // 关闭时删键 ⇒ 前端 settings.showCardDesc !== true 即视为关闭（无需存 false）
-  if (o.showCardDesc === true) out.showCardDesc = true;
   // ===== v1.64.0 左右分栏比例：左侧小组件栏宽度百分比（15–50，默认 33）=====
   // 前端 md 断点以上按该比例分栏（md:w-[var(--widget-col)]），移动端仍上下堆叠。
   out.widgetColRatio = num(o.widgetColRatio, 15, 50, 33);

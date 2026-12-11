@@ -156,9 +156,6 @@ export function NavPageSettingsModal({
     weather: initial.weather || "none",
     theme: initial.theme || "auto",
     navNetworkMode: initial.navNetworkMode || "auto",
-    // v1.63.0：描述显隐由顶栏按钮切换，这里必须随 draft 一起回传，
-    // 否则「打开页面设置 → 保存」会把这个开关一并重置为关（draft 是服务端白名单的最小集）
-    showCardDesc: initial.showCardDesc ?? false,
     // v1.64.0：左右分栏比例（左侧小组件栏宽度 %）—— 同样必须进 draft，否则保存时被重置为默认 33
     widgetColRatio: initial.widgetColRatio ?? 33,
     // v1.65.0：顶栏自动收起（默认开）—— 必须进 draft，否则「打开导航页设置 → 保存」会把它一并改写

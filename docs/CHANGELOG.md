@@ -18,6 +18,32 @@
 
 ---
 
+## v1.65.6 — 2026-12-11（main 分支）
+
+**导航页「描述显隐」改为会话内临时开关：刷新后回到隐藏**
+
+**已完成**
+- 需求：顶栏「描述显隐」点击显示后，刷新页面仍是显示状态；需求是**刷新后隐藏**（v1.64.1 的「本机持久化」方向反转）。
+- `src/App.tsx`：删除 localStorage 三件套（`NAV_DESC_STORAGE_KEY` / `readNavDescPref` / `writeNavDescPref`）；`navShowCardDesc` 初值固定 `false`，登录数据加载后显式 `setNavShowCardDesc(false)` 复位；不再采纳服务端历史值；`handleSaveNavPageSettings` 不再处理该字段；`navPageSettingsView` 退化为直通。
+- `src/pages/NavPage.tsx`：顶栏按钮由「保存页面设置」改为调用新增的 `onToggleCardDesc`；显隐值改由独立 prop `showCardDesc: boolean` 传入（不再挂在页面设置对象上）。
+- 字段下线：`src/types.ts` 删 `NavPageSettings.showCardDesc`；`server/nav-page-settings.ts` 删白名单落盘（历史文件里的该键读取时自动剥离）；`NavPageSettingsModal` 删 draft 字段。
+- `scripts/check-nav.mjs`：删 v1.64.1「本地持久化」断言，新增 2 条（不落盘口径 / 刷新必回隐藏口径）+ 1 条进程级负向（注入回读 localStorage 必须被检出）；303 ok / 0 FAIL。
+
+**验证（CDP 真实浏览器，非合成事件）**
+- 造 1 分区/1 分组/1 张带描述卡片 + 服务端文件里预置 `showCardDesc: true` 模拟历史配置；真实后端 + 真实点击：
+  - `/api/nav-page-settings` 返回 `{widgetColRatio:33, topBarAutoHide:false}` —— 历史 `showCardDesc` 已被白名单剥离；
+  - ① 初始描述**不显示**、`localStorage["dmgr.navShowCardDesc"]` 为 null；
+  - ② 点顶栏按钮 → 描述出现、按钮高亮；点击后 localStorage 仍为 null（不写存储）；
+  - ③ `Page.reload` → 卡片仍在、描述**消失**；JS 异常 0。
+- 截图：`.workbuddy/artifacts/v1656-desc-hidden-after-reload.png` / `v1656-desc-shown.png`。
+
+**未完成 / 已知限制**
+- 浏览器/服务端可能残留历史 `dmgr.navShowCardDesc` 键与 pageSettings 里的旧 `showCardDesc`（均不再读取，无害；服务端下一次保存即自然消失）。
+- 该开关不再跨页面刷新/跨设备记忆 —— 这是本次明确的产品语义。
+
+**下一步**
+- 无。
+
 ## v1.65.5 — 2026-12-11（main 分支）
 
 **堆栈管理默认按状态排序，同状态内按堆栈名称（首字母 / 拼音）升序**
