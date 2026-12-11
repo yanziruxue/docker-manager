@@ -190,6 +190,10 @@ ok("NavPage 访客统计页脚：挂载上报 /api/nav-visit + 在线时长计�
   navPageSrc.includes("recordNavVisitApi().then(setVisitStats)") &&
   navPageSrc.includes("settings.visitorStatsEnabled === true") &&
   /访问统计 · 总访问/.test(navPageSrc));
+ok("★ v1.65.9 访客统计页脚固定视口左下角（非文档流底部居中）",
+  /<footer className="fixed bottom-\d+ left-\d+/.test(navPageSrc) &&
+  navPageSrc.includes("text-left") &&
+  !navPageSrc.includes('className="mt-10 pb-2 text-center'));
 ok("server nav-stats 跨天滚动清零今日计数（本地日期 YYYY-MM-DD）",
   /if \(s\.todayDate !== today\)/.test(navStatsServerSrc) &&
   navStatsServerSrc.includes("export function recordNavVisit"));

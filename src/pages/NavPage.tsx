@@ -815,9 +815,10 @@ export function NavPage({ navZones, onSaveNavZones, containers, navPageSettings,
         </div>
       )}
 
-      {/* v1.56.0 访客统计页脚（FlatNas）：总/今日访问为服务端计数，在线时长为页面停留时间 */}
+      {/* v1.65.9：页脚统计固定到视口左下角（原 FlatNas 文档流底部居中）；
+          总/今日访问为服务端计数，在线时长为页面停留时间。z-20 让位于右键菜单(z-[900])与弹窗 */}
       {settings.visitorStatsEnabled === true && (
-        <footer className="mt-10 pb-2 text-center text-[11px] text-white/70">
+        <footer className="fixed bottom-3 left-6 z-20 rounded-lg bg-black/25 px-2.5 py-1 text-left text-[11px] text-white/80 backdrop-blur-sm">
           访问统计 · 总访问 {visitStats?.total ?? "—"} · 今日 {visitStats?.today ?? "—"} · 在线 {fmtOnline(onlineSec)}
         </footer>
       )}

@@ -18,6 +18,17 @@
 
 ---
 
+## v1.65.9 — 2026-12-11（main 分支）
+
+**访客统计页脚固定到视口左下角**
+
+**已完成**
+- 需求：原访客统计页脚（总访问 / 今日访问 / 在线时长）在导航页内容流底部居中，改为固定在视口左下角。
+- `src/pages/NavPage.tsx`：页脚 `footer` 由 `mt-10 pb-2 text-center` 改为 `fixed bottom-3 left-6 z-20 ... text-left`，加深色半透明衬底（`bg-black/25 backdrop-blur-sm rounded-lg px-2.5 py-1`）保证浅色壁纸下文字可读；`z-20` 让位于右键菜单 `z-[900]` 与设置弹窗。开关仍为 `settings.visitorStatsEnabled === true`，文案与计数逻辑不变。
+- `scripts/check-nav-flatnas.mjs`：新增语义锚断言「页脚 fixed bottom-left + text-left，且不含旧 `mt-10 pb-2 text-center`」；负向自检（改回旧居中）可检出 FAIL=1，还原后 **76 PASS / 0 FAIL**。
+- 端到端验证（CDP headless 1440×980）：`getBoundingClientRect` 实测 `position=fixed`、`left=24`、`bottom=968`（视口 H=980，即距底 12px）、宽 207px，文案 `访问统计 · 总访问 2 · 今日 2 · 在线 0:00`；滚动后坐标不变，`z-index=20`，JS 异常 0。截图 `.workbuddy/artifacts/v1659-footer-bottomleft.png`。
+- 门禁 `check-nav` 304 ok、`check-nav-flatnas` 76 PASS、双端 tsc 0 错。
+
 ## v1.65.8 — 2026-12-11（main 分支）
 
 **导航页设置「分区与分组」拆成「分区」「分组」两个子页**
