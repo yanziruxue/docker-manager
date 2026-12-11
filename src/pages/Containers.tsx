@@ -408,7 +408,7 @@ export function Containers({ containers, onNavigate, onRefresh, loading, error, 
             title={
               `WebUI 地址分派模式（点击切换：自动 → 内网 → 外网）\n` +
               `自动：按访问来源 IP 与「设置中心 → 页面设置 → 内外网自动切换」网段判定（当前判定：${zone === "intranet" ? "内网" : "外网"}）\n` +
-              `内网：浏览器地址栏 ${window.location.protocol}//${window.location.hostname} + LABELS 页端口\n` +
+              `内网：地址栏主机名 + LABELS 页端口（协议取 LABELS 页所选 http/https，默认 http）\n` +
               `外网：LABELS 页配置的 WebUI URL`
             }
           >

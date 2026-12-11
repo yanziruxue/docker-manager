@@ -528,8 +528,10 @@ export default function App() {
           for (const c of matched) {
             if (label.iconUrl) c.icon = label.iconUrl;
             if (label.webuiUrl) c.webuiUrl = label.webuiUrl;
-            // v1.50.36：透传 LABELS 端口，内网模式用「浏览器地址栏 + 端口」拼 WebUI 地址
+            // v1.50.36：透传 LABELS 端口，内网模式用「浏览器地址栏 host + 端口」拼 WebUI 地址
             if (label.webuiPort) c.webuiPort = label.webuiPort;
+            // v1.65.7：透传 LABELS 协议（http/https），内网地址按所选协议拼接（缺省 http）
+            if (label.webuiScheme) c.webuiScheme = label.webuiScheme;
             if (label.description) c.description = label.description;
             // 标签合并去重（同 id 只保留一个）
             if (label.tags && label.tags.length > 0) {

@@ -26,16 +26,19 @@ export function nextWebuiZoneMode(mode: WebuiZoneMode): WebuiZoneMode {
 /**
  * WebUI 地址解析：
  * - loc.protocol 形如 "http:"（window.location.protocol 原样），拼出 `${protocol}//${hostname}:${port}`；
+ * - v1.65.7：内网地址协议优先取 LABELS 页所选 `webuiScheme`（http/https，缺省 http），
+ *   未选择时（历史 label）回落 http —— 不再跟随浏览器协议，避免 https 端口被当成 http 打开；
  * - 优先级：内网取端口地址（缺端口回落完整 URL）；外网取完整 URL（缺 URL 回落端口地址兜底）；
  * - 解析结果为空串时调用方应禁用 WebUI 按钮。
  */
 export function resolveWebuiUrl(
-  label: { webuiUrl?: string; webuiPort?: string },
+  label: { webuiUrl?: string; webuiPort?: string; webuiScheme?: "http" | "https" },
   mode: WebuiZoneMode,
   zone: WebuiZone,
   loc: { protocol: string; hostname: string },
 ): string {
-  const portUrl = label.webuiPort ? `${loc.protocol}//${loc.hostname}:${label.webuiPort}` : "";
+  const scheme = label.webuiScheme === "https" ? "https:" : "http:";
+  const portUrl = label.webuiPort ? `${scheme}//${loc.hostname}:${label.webuiPort}` : "";
   const full = String(label.webuiUrl || "").trim();
   const intranetPick = () => portUrl || full;
   const internetPick = () => full || portUrl;

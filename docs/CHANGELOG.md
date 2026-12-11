@@ -18,6 +18,25 @@
 
 ---
 
+## v1.65.7 — 2026-12-11（main 分支）
+
+**LABELS 页「WebUI 端口」拆成「协议下拉 + 端口输入」两段，协议参与内网地址拼接**
+
+**已完成**
+- 需求：编辑堆栈 → LABELS 页的「WebUI 端口」原为单个全宽输入框，拆成 http/https 下拉 + 端口输入框，**两段合计宽度 = 原输入框宽度**；协议默认 http（用户拍板），并参与内网 WebUI 地址拼接。
+- `src/types.ts`：`StackWebUILabel` 与 `DockerContainer` 新增可选 `webuiScheme?: "http" | "https"`（缺省按 http）。
+- `src/pages/Stacks.tsx`：端口 `FormField` 内改为 `flex gap-2`——左 `Select`（`w-24 shrink-0`，选项 http/https，值归一化为 `label.webuiScheme === "https" ? "https" : "http"`），右 `Input`（`flex-1 min-w-0`）；两处 label 构造点（自动识别补全、手动「添加服务」）补 `webuiScheme: "http"` 默认值。只读查看模式由 `.ro-view` 统一禁交互，无需额外分支。
+- `src/webui-url.ts`：`resolveWebuiUrl` 内网端口地址改写 `${scheme}//hostname:port`，`scheme` 取 `label.webuiScheme`（缺省 http），**不再跟随浏览器 `loc.protocol`**——解决 https 端口（如 DSM 5001）被拼成 http 打不开的问题；外网仍以 LABELS URL 优先，行为不变。
+- `src/App.tsx`：透传 `c.webuiScheme = label.webuiScheme`（否则容器页解析器拿不到协议）；`src/pages/Containers.tsx`：内外网切换按钮的 tooltip 文案由「浏览器地址栏 protocol//host」改为「地址栏主机名 + LABELS 页端口（协议取 LABELS 页所选）」。
+- `scripts/check-webui-zone.mjs`：新增 10 条——4 条解析行为（https 生效 / 缺省 http 即使浏览器为 https / 显式 http / 外网 URL 优先）、2 条类型与 App 透传接线、2 条 LABELS 布局锚点、2 条第二条负向自检（把协议选择写死 http 必须被检出 + 还原字节级一致）。**80 PASS / 0 FAIL**（原 70）。
+
+**未完成 / 已知限制**
+- 导航应用「从容器导入」仍只取 `:端口` 形式写入内网地址（协议由导航页按浏览器协议补全），未跟随 `webuiScheme`——导航页地址语义独立，本次不动。
+- 历史 label 无 `webuiScheme` 字段时一律按 http：若面板本身以 https 访问且服务也是 https，需在 LABELS 页显式选 https（旧行为是跟随浏览器协议，属有意变更）。
+
+**下一步**
+- 无（如需导航页跟随该协议，另开一批改动）。
+
 ## v1.65.6 — 2026-12-11（main 分支）
 
 **导航页「描述显隐」改为会话内临时开关：刷新后回到隐藏**

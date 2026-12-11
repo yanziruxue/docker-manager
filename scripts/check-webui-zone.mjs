@@ -116,6 +116,12 @@ check("内网缺端口回落 URL", resolveWebuiUrl({ webuiUrl: "https://a.com" }
 check("外网缺 URL 回落地址栏 + 端口", resolveWebuiUrl({ webuiPort: "8807" }, "internet", "internet", loc), "http://192.168.24.10:8807");
 check("两字段全缺 = 空串（按钮禁用）", resolveWebuiUrl({}, "auto", "intranet", loc), "");
 check("空 URL 串按缺处理", resolveWebuiUrl({ webuiUrl: "  ", webuiPort: "80" }, "internet", "internet", loc), "http://192.168.24.10:80");
+// v1.65.7：LABELS 页协议（http/https）参与内网地址拼接，缺省 http
+const httpsLoc = { protocol: "https:", hostname: "192.168.24.10" };
+check("协议 https：内网地址用 https", resolveWebuiUrl({ webuiPort: "5001", webuiScheme: "https" }, "intranet", "intranet", loc), "https://192.168.24.10:5001");
+check("协议缺省按 http（浏览器为 https 亦然）", resolveWebuiUrl({ webuiPort: "8096" }, "intranet", "intranet", httpsLoc), "http://192.168.24.10:8096");
+check("协议 http 显式声明", resolveWebuiUrl({ webuiPort: "8096", webuiScheme: "http" }, "intranet", "intranet", httpsLoc), "http://192.168.24.10:8096");
+check("外网 URL 优先，不受协议影响", resolveWebuiUrl({ webuiUrl: "https://a.com", webuiPort: "5001", webuiScheme: "https" }, "internet", "intranet", loc), "https://a.com");
 check("三态循环 auto→intranet", nextWebuiZoneMode("auto"), "intranet");
 check("三态循环 intranet→internet", nextWebuiZoneMode("intranet"), "internet");
 check("三态循环 internet→auto", nextWebuiZoneMode("internet"), "auto");
@@ -138,7 +144,12 @@ const apiSrc = read("src/api.ts");
 ok("api.ts 暴露 getNetworkZoneApi", apiSrc.includes("export function getNetworkZoneApi"));
 const appSrc = read("src/App.tsx");
 ok("App 透传 LABELS 端口到容器", appSrc.includes("c.webuiPort = label.webuiPort"));
+ok("App 透传 LABELS 协议到容器", appSrc.includes("c.webuiScheme = label.webuiScheme"));
 ok("App 跳过条件含 webuiPort（仅填端口也透传）", appSrc.includes("!label.webuiPort"));
+ok("类型声明 Container.webuiScheme", typesSrc.includes("webuiScheme?:"));
+const stacksSrc = read("src/pages/Stacks.tsx");
+ok("LABELS 端口区协议下拉默认 http", stacksSrc.includes('label.webuiScheme === "https" ? "https" : "http"'));
+ok("LABELS 端口区两段同排（flex 容器）", stacksSrc.includes('<FormField label="WebUI 端口">') && stacksSrc.includes('className="flex-1 min-w-0"'));
 const containersSrc = read("src/pages/Containers.tsx");
 ok("容器页引入解析器", containersSrc.includes('from "../webui-url"'));
 ok("容器页拉取访问分区", containersSrc.includes("getNetworkZoneApi()"));
@@ -186,6 +197,28 @@ if (BROKEN === ORIGINAL) {
   const restored = await loadModule(TARGET, "neutral");
   ok("还原后解析器恢复全绿", restored.resolveWebuiUrl({ webuiUrl: "https://a.com" }, "intranet", "intranet", loc) === "https://a.com");
   ok("还原后文件字节级一致", read(TARGET) === ORIGINAL);
+}
+
+// 负向自检 2（v1.65.7）：把协议选择逻辑写死成 http → https 场景断言必须失败
+{
+  const SCHEME_ANCHOR = 'label.webuiScheme === "https" ? "https:" : "http:"';
+  const BROKEN2 = ORIGINAL.replace(SCHEME_ANCHOR, '"http:"');
+  if (BROKEN2 === ORIGINAL) {
+    fail++;
+    console.log("  FAIL  负向自检 2 锚点失效（src/webui-url.ts 协议选择写法已变化）");
+  } else {
+    fs.writeFileSync(path.join(ROOT, TARGET), BROKEN2, "utf8");
+    try {
+      const broken2 = await loadModule(TARGET, "neutral");
+      ok(
+        "负向注入 2 被检出（协议写死 http → https 端口回落 http）",
+        broken2.resolveWebuiUrl({ webuiPort: "5001", webuiScheme: "https" }, "intranet", "intranet", loc) !== "https://192.168.24.10:5001",
+      );
+    } finally {
+      fs.writeFileSync(path.join(ROOT, TARGET), ORIGINAL, "utf8");
+    }
+    ok("还原后文件字节级一致（负向 2）", read(TARGET) === ORIGINAL);
+  }
 }
 
 console.log(`\n结果: PASS=${pass} FAIL=${fail}`);

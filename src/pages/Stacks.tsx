@@ -1377,6 +1377,8 @@ export function StackEditorModal({ stack, onClose, engineId, onRefresh, tagLibra
         serviceName: s.name,
         description: "",
         iconUrl: "",
+        // v1.65.7：协议默认 http（用户拍板；与端口同排下拉，可手改为 https）
+        webuiScheme: "http" as const,
         webuiPort: s.hostPort || "",
         webuiUrl: s.hostPort ? `${base}:${s.hostPort}` : "",
         defaultShell: "/bin/sh",
@@ -1699,7 +1701,7 @@ export function StackEditorModal({ stack, onClose, engineId, onRefresh, tagLibra
                   <p className="text-xs text-slate-400 mt-0.5">自动识别 Compose 中的服务，为每个服务配置 WebUI 访问地址和图标</p>
                 </div>
                 <button
-                  onClick={() => setWebuiLabels([...webuiLabels, { serviceName: "", description: "", iconUrl: "", webuiPort: "", webuiUrl: "", defaultShell: "/bin/sh", tags: [] }])}
+                  onClick={() => setWebuiLabels([...webuiLabels, { serviceName: "", description: "", iconUrl: "", webuiScheme: "http" as const, webuiPort: "", webuiUrl: "", defaultShell: "/bin/sh", tags: [] }])}
                   className="flex items-center gap-1 px-3 py-1.5 text-sm text-white bg-blue-500 rounded-lg hover:bg-blue-600"
                 >
                   <Plus size={14} /> 添加服务
@@ -1829,12 +1831,28 @@ export function StackEditorModal({ stack, onClose, engineId, onRefresh, tagLibra
                           </div>
                         )}
                       </FormField>
+                      {/* v1.65.7：协议（http/https）与端口同排拆成两段，两者合计宽度 = 原端口输入框宽度 */}
                       <FormField label="WebUI 端口">
-                        <Input value={label.webuiPort} onChange={(val) => {
-                          const next = [...webuiLabels];
-                          next[i] = { ...label, webuiPort: val };
-                          setWebuiLabels(next);
-                        }} placeholder="如: 8096" />
+                        <div className="flex gap-2">
+                          <Select
+                            value={label.webuiScheme === "https" ? "https" : "http"}
+                            onChange={(val) => {
+                              const next = [...webuiLabels];
+                              next[i] = { ...label, webuiScheme: val === "https" ? "https" : "http" };
+                              setWebuiLabels(next);
+                            }}
+                            options={[
+                              { value: "http", label: "http" },
+                              { value: "https", label: "https" },
+                            ]}
+                            className="w-24 shrink-0"
+                          />
+                          <Input value={label.webuiPort} onChange={(val) => {
+                            const next = [...webuiLabels];
+                            next[i] = { ...label, webuiPort: val };
+                            setWebuiLabels(next);
+                          }} placeholder="如: 8096" className="flex-1 min-w-0" />
+                        </div>
                       </FormField>
                       <FormField label="WebUI URL">
                         <Input value={label.webuiUrl} onChange={(val) => {

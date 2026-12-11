@@ -245,6 +245,8 @@ export interface Container {
   webuiUrl?: string;
   /** LABELS 页配置的 WebUI 端口（v1.50.36）：内网模式用「浏览器地址栏 host + 此端口」拼 WebUI 地址 */
   webuiPort?: string;
+  /** LABELS 页配置的 WebUI 协议（v1.65.7，http/https，缺省 http）：内网地址按此协议拼接 */
+  webuiScheme?: "http" | "https";
   /** 服务描述（v1.46.3，来自所属堆栈 LABELS 页，按服务名匹配透传） */
   description?: string;
   /** 来自所属堆栈 LABELS 页的彩色标签（完整对象，直接带颜色渲染） */
@@ -315,6 +317,8 @@ export interface StackWebUILabel {
   /** 服务描述（v1.44.1，LABELS 页展示；随 webuiLabels 全量落盘 meta） */
   description?: string;
   iconUrl: string;
+  /** WebUI 协议（v1.65.7，LABELS 页与端口同排下拉；缺省按 http 处理，历史 label 无该字段亦回落 http） */
+  webuiScheme?: "http" | "https";
   webuiPort: string;
   webuiUrl: string;
   defaultShell: string;
