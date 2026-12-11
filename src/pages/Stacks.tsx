@@ -1831,22 +1831,24 @@ export function StackEditorModal({ stack, onClose, engineId, onRefresh, tagLibra
                           </div>
                         )}
                       </FormField>
-                      {/* v1.65.7：协议（http/https）与端口同排拆成两段，两者合计宽度 = 原端口输入框宽度 */}
+                      {/* v1.65.7：协议（http/https）与端口同排拆成两段，两者合计宽度 = 原端口输入框宽度
+                          宽度必须由外层 div 固定：Select/Input 内置 w-full 会压过 className 里的 w-24 */}
                       <FormField label="WebUI 端口">
                         <div className="flex gap-2">
-                          <Select
-                            value={label.webuiScheme === "https" ? "https" : "http"}
-                            onChange={(val) => {
-                              const next = [...webuiLabels];
-                              next[i] = { ...label, webuiScheme: val === "https" ? "https" : "http" };
-                              setWebuiLabels(next);
-                            }}
-                            options={[
-                              { value: "http", label: "http" },
-                              { value: "https", label: "https" },
-                            ]}
-                            className="w-24 shrink-0"
-                          />
+                          <div className="w-24 shrink-0">
+                            <Select
+                              value={label.webuiScheme === "https" ? "https" : "http"}
+                              onChange={(val) => {
+                                const next = [...webuiLabels];
+                                next[i] = { ...label, webuiScheme: val === "https" ? "https" : "http" };
+                                setWebuiLabels(next);
+                              }}
+                              options={[
+                                { value: "http", label: "http" },
+                                { value: "https", label: "https" },
+                              ]}
+                            />
+                          </div>
                           <Input value={label.webuiPort} onChange={(val) => {
                             const next = [...webuiLabels];
                             next[i] = { ...label, webuiPort: val };
