@@ -34,6 +34,7 @@ import {
   FilePlus2,
   FolderPlus,
   Home,
+  Layers,
 } from "lucide-react";
 import type { Container, LogEntry, ContainerFileEntry, Stack } from "../types";
 import { StatusBadge, Tag } from "../components/Badge";
@@ -66,6 +67,8 @@ import {
   type WebuiZone,
 } from "../webui-url";
 import { getNetworkZoneApi } from "../api";
+// v1.65.4：容器右键「编辑堆栈」→ 复用堆栈编辑弹窗的只读形态（同一套 4 页签，不落盘）
+import { StackEditorModal } from "./Stacks";
 
 interface ContainersProps {
   containers: Container[];
@@ -128,6 +131,8 @@ export function Containers({ containers, onNavigate, onRefresh, loading, error, 
   const [detailTab, setDetailTab] = useState<"info" | "logs" | "stats" | "terminal" | "file">("info");
   /** v1.50.27：行右键菜单；存容器 id 而非对象快照，避免刷新后详情数据陈旧 */
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number; containerId: string } | null>(null);
+  /** v1.65.4：右键「编辑堆栈」打开的只读堆栈弹窗（容器 → 所属堆栈） */
+  const [viewStack, setViewStack] = useState<Stack | null>(null);
 
   // 弹窗中始终使用最新的容器数据
   const activeContainer = useMemo(() => {
@@ -755,8 +760,32 @@ export function Containers({ containers, onNavigate, onRefresh, loading, error, 
                 if (target) { setDetailContainer(target); setDetailTab("info"); }
               },
             },
+            {
+              // v1.65.4：所属堆栈 → 只读打开展示 COMPOSE/.ENV/LABELS/SETTINGS（不落盘）
+              label: "编辑堆栈",
+              icon: <Layers size={14} />,
+              disabled: (() => {
+                const target = containers.find((c) => c.id === contextMenu.containerId);
+                return !target?.stackId || !stacks?.some((s) => s.id === target.stackId);
+              })(),
+              onClick: () => {
+                const target = containers.find((c) => c.id === contextMenu.containerId);
+                const targetStack = target?.stackId ? stacks?.find((s) => s.id === target.stackId) : undefined;
+                if (targetStack) setViewStack(targetStack);
+              },
+            },
           ]}
           onClose={() => setContextMenu(null)}
+        />
+      )}
+
+      {/* v1.65.4：只读堆栈弹窗（容器管理 → 右键「编辑堆栈」）；readOnly 下无保存入口、控件全部置灰 */}
+      {viewStack && (
+        <StackEditorModal
+          stack={viewStack}
+          readOnly
+          engineId={engineId}
+          onClose={() => setViewStack(null)}
         />
       )}
     </div>

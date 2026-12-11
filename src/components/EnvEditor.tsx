@@ -78,9 +78,11 @@ export interface EnvEditorProps {
   placeholder?: string;
   minHeight?: number;
   className?: string;
+  /** v1.65.4 只读查看（容器管理右键 → 编辑堆栈）：禁止输入，仅保留滚动/选中复制 */
+  readOnly?: boolean;
 }
 
-export function EnvEditor({ value, onChange, placeholder, minHeight = 320, className }: EnvEditorProps) {
+export function EnvEditor({ value, onChange, placeholder, minHeight = 320, className, readOnly = false }: EnvEditorProps) {
   const taRef = useRef<HTMLTextAreaElement>(null);
   const preRef = useRef<HTMLPreElement>(null);
   const gutterRef = useRef<HTMLDivElement>(null);
@@ -165,6 +167,7 @@ export function EnvEditor({ value, onChange, placeholder, minHeight = 320, class
             onChange={(e) => onChange(e.target.value)}
             onScroll={syncScroll}
             placeholder={placeholder}
+            readOnly={readOnly}
             spellCheck={false}
             style={{
               tabSize: 2,
@@ -172,7 +175,7 @@ export function EnvEditor({ value, onChange, placeholder, minHeight = 320, class
               fontVariantLigatures: "none",
               fontKerning: "none",
             }}
-            className="absolute inset-0 w-full h-full px-4 py-3 font-mono text-[13px] leading-[20px] whitespace-pre bg-transparent caret-slate-700 border-0 focus:outline-none resize-none overscroll-contain"
+            className={`absolute inset-0 w-full h-full px-4 py-3 font-mono text-[13px] leading-[20px] whitespace-pre bg-transparent caret-slate-700 border-0 focus:outline-none resize-none overscroll-contain ${readOnly ? "cursor-default" : ""}`}
           />
         </div>
       </div>

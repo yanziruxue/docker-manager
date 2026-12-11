@@ -233,3 +233,29 @@ body {
   background: #e2e8f0; /* slate-200 */
   pointer-events: none;
 }
+
+/* v1.65.4 只读查看（容器管理右键 → 编辑堆栈）：把整块表单变成不可交互的展示面。
+   只作用于 LABELS / SETTINGS 两个以表单控件为主的页签；COMPOSE / .ENV 走编辑器自身的 readOnly
+   （保留滚动与选中复制）。按钮额外降透明度，避免「看起来还能点」。 */
+.ro-view button,
+.ro-view select,
+.ro-view input,
+.ro-view textarea,
+.ro-view label {
+  pointer-events: none !important;
+}
+.ro-view button {
+  opacity: 0.55;
+}
+.ro-view select,
+.ro-view input,
+.ro-view textarea {
+  background-color: #f8fafc !important; /* slate-50：一眼看出是只读快照（!important 压过 Tailwind bg-white） */
+  color: #475569;
+}
+/* TagSelect 的触发框是白底 div（不是 input），单独灰化并压掉 hover/focus 蓝边 */
+.ro-view [class*="cursor-text"] {
+  background-color: #f8fafc !important;
+  border-color: #e2e8f0 !important;
+  cursor: default !important;
+}

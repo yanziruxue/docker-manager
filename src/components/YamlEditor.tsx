@@ -463,6 +463,8 @@ export interface YamlEditorProps {
   showFormat?: boolean;
   /** 光标（鼠标指针）所在行变化时回调，0-based 行号 —— 供外部实现「插入到指针位置」 */
   onCursorLineChange?: (line: number) => void;
+  /** v1.65.4 只读查看（容器管理右键 → 编辑堆栈）：禁止输入与格式化，仅保留滚动/选中复制 */
+  readOnly?: boolean;
 }
 
 export function YamlEditor({
@@ -474,6 +476,7 @@ export function YamlEditor({
   className,
   showFormat = true,
   onCursorLineChange,
+  readOnly = false,
 }: YamlEditorProps) {
   const taRef = useRef<HTMLTextAreaElement>(null);
   const preRef = useRef<HTMLPreElement>(null);
@@ -596,7 +599,7 @@ export function YamlEditor({
       {/* 工具栏：左侧标题 + 右侧格式化 */}
       <div className="flex items-center justify-between gap-2 px-3 py-1.5 border-b border-slate-100 bg-slate-50">
         <span className="text-xs text-slate-500">YAML 编辑器（Tab = 2 空格）</span>
-        {showFormat && (
+        {showFormat && !readOnly && (
           <button
             onClick={format}
             disabled={isEmpty}
@@ -633,11 +636,12 @@ export function YamlEditor({
             value={value}
             onChange={(e) => onChange(e.target.value)}
             onScroll={syncScroll}
-            onKeyDown={handleKeyDown}
+            onKeyDown={readOnly ? undefined : handleKeyDown}
             onSelect={(e) => reportCursorLine(e.currentTarget)}
             onKeyUp={(e) => reportCursorLine(e.currentTarget)}
             onClick={(e) => reportCursorLine(e.currentTarget)}
             placeholder={placeholder}
+            readOnly={readOnly}
             spellCheck={false}
             style={{
               tabSize: 2,
@@ -645,7 +649,7 @@ export function YamlEditor({
               fontVariantLigatures: "none",
               fontKerning: "none",
             }}
-            className="absolute inset-0 w-full h-full px-4 py-3 font-mono text-[13px] leading-[20px] whitespace-pre bg-transparent caret-slate-700 border-0 focus:outline-none resize-none overscroll-contain"
+            className={`absolute inset-0 w-full h-full px-4 py-3 font-mono text-[13px] leading-[20px] whitespace-pre bg-transparent caret-slate-700 border-0 focus:outline-none resize-none overscroll-contain ${readOnly ? "cursor-default" : ""}`}
           />
         </div>
       </div>

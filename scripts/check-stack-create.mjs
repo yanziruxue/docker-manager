@@ -128,5 +128,33 @@ ok("未经转换的 raw 访问 settings.name.length 必然抛错", (() => {
   try { return raw.settings.name.length > 0; } catch { return true; }
 })());
 
+/* ---------- ⑥ 容器管理右键 → 只读编辑堆栈（v1.65.4） ---------- */
+const containersSrc = fs.readFileSync(path.join(ROOT, "src", "pages", "Containers.tsx"), "utf-8");
+const yamlSrc = fs.readFileSync(path.join(ROOT, "src", "components", "YamlEditor.tsx"), "utf-8");
+const envSrc = fs.readFileSync(path.join(ROOT, "src", "components", "EnvEditor.tsx"), "utf-8");
+const cssSrc = fs.readFileSync(path.join(ROOT, "src", "index.css"), "utf-8");
+
+ok("StackEditorModal 导出并接受 readOnly", /export function StackEditorModal\(\{[\s\S]{0,900}readOnly = false/.test(src));
+ok("Containers 从 ./Stacks 引入 StackEditorModal", /import \{ StackEditorModal \} from "\.\/Stacks"/.test(containersSrc));
+ok("容器右键菜单新增「编辑堆栈」项（按 container.stackId 映射所属堆栈）",
+  containersSrc.includes('label: "编辑堆栈"') &&
+  /stacks\?\.find\(\(s\) => s\.id === target\.stackId\)/.test(containersSrc) &&
+  containersSrc.includes("setViewStack(targetStack)"));
+ok("只读弹窗渲染：<StackEditorModal stack={viewStack} readOnly …>",
+  /<StackEditorModal[\s\S]{0,160}readOnly[\s\S]{0,160}onClose=\{\(\) => setViewStack\(null\)\}/.test(containersSrc));
+ok("只读时无保存入口（确定/应用只在 !readOnly 分支）", /\{readOnly \? \([\s\S]{0,200}只读查看（从容器管理打开）/.test(src));
+
+/** 只读早退守卫：函数式负向——删掉该行后必须检测不到 */
+const hasSaveGuard = (s) => /const handleSave = async \(\) => \{\s*\/\/[^\n]*\n\s*if \(readOnly\) return;/.test(s);
+ok("handleSave 首行有 readOnly 早退（任何路径都不落盘）", hasSaveGuard(src));
+ok("负向：删掉 handleSave 的 readOnly 早退后检测为 false", hasSaveGuard(src.replace(/\n\s*if \(readOnly\) return;/g, "")) === false);
+ok("LABELS 自动补全在只读时不落盘（readOnly 早退，否则只看也会写 meta）",
+  /if \(activeTab !== "webui"\) return;[\s\S]{0,200}if \(readOnly\) return;/.test(src));
+ok("COMPOSE/.ENV 编辑器支持 readOnly 透传",
+  yamlSrc.includes("readOnly?: boolean") && yamlSrc.includes("readOnly={readOnly}") &&
+  envSrc.includes("readOnly?: boolean") && envSrc.includes("readOnly={readOnly}"));
+ok("只读表单样式 .ro-view 已定义（button/select/input/textarea 不可交互）",
+  /\.ro-view button,[\s\S]{0,200}pointer-events: none !important/.test(cssSrc));
+
 console.log(`结果: PASS=${pass} FAIL=${fail}`);
 if (fail) process.exit(1);

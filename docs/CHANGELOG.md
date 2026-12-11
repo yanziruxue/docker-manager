@@ -18,6 +18,36 @@
 
 ---
 
+## v1.65.4 — 2026-12-11（main 分支）
+
+**容器管理右键 → 编辑堆栈（只读查看，零写入）**
+
+**已完成**
+- 需求：容器管理页右键菜单只有「打开 WebUI」「详情」，想看容器所属堆栈的 compose/.env/LABELS/SETTINGS 必须跳到堆栈管理；新增右键「编辑堆栈」，复用同一套弹窗但**只读**，看得到、改不了。
+- `src/pages/Stacks.tsx`：`StackEditorModal` 改为导出并新增 `readOnly?: boolean`——
+  - 标题变「查看堆栈: xxx」+ 琥珀色「只读」徽标；
+  - 页脚不渲染「确定/应用」，只留「关闭」+「只读查看（从容器管理打开）：不会写入任何文件」；
+  - `handleSave` 首行 `if (readOnly) return;`（按钮、快捷键、误触任何路径都不落盘）；
+  - ★ LABELS 页的「自动识别服务并补全」原本会**即时 PUT 落盘**，只读分支提前 return，避免「只看也写 `.stack-meta.json`」；
+  - COMPOSE 不显示「一键填入模板」面板、.ENV 不显示「CREATE / 重新生成模板」入口。
+- `src/components/YamlEditor.tsx` / `EnvEditor.tsx`：新增 `readOnly` prop（textarea `readOnly` + 去掉 Tab 键拦截 + 光标改 default），只读时保留滚动与**选中复制**；YamlEditor 顺带隐藏「格式化」按钮。
+- `src/components/...`/`src/index.css`：新增 `.ro-view` —— LABELS / SETTINGS 两个表单页整块 `pointer-events: none`，按钮降透明度，input/select/textarea 强制 slate-50 灰底（`!important` 压过 Tailwind `bg-white`），TagSelect 的 `cursor-text` 触发框单独灰化去蓝边。
+- `src/pages/Containers.tsx`：右键菜单新增「编辑堆栈」（`Layers` 图标），按 `container.stackId` 在 `stacks` 中映射所属堆栈，映射不到时置灰；弹窗以 `<StackEditorModal stack={viewStack} readOnly />` 渲染。
+- 门禁 `scripts/check-stack-create.mjs`：23 → **33 PASS**（+10 条：导出/readOnly 签名、Containers 引入、右键项映射、只读弹窗渲染、无保存入口、handleSave 早退 + 函数式负向、LABELS 不落盘、编辑器透传、`.ro-view` 样式）。
+- 验证（真实浏览器交互，非合成事件）：
+  - CDP `--headless=new` + `Fetch.enable` 伪造「1 堆栈 / 1 容器」的 API 响应，真实鼠标右键容器名 → 菜单出现「编辑堆栈」→ 点击 → 弹窗 `查看堆栈: ro-demo` + 「只读」徽标 + 无「应用」；切 SETTINGS 见「备注」区且容器带 `.ro-view`；切 LABELS 期间**零 PUT/POST 写请求**；`Runtime.exceptionThrown` 与 `console.error` 均为 0。截图存 `.workbuddy/artifacts/v1654-ro-modal-compose.png` / `-settings.png`。
+  - 静态：双 `tsc --noEmit` exit 0；`check-stack-create` **33 PASS**；`npm run test:gates` 全组 FAIL=0。
+  - 产物：二进制 131,009,728 B，SHA-256 `b3088401546bc481…523549735`；zip 43,306,823 B（`f43a9323…3d6eba0c`）/ deb 43,026,250 B（`bc05729c…4826276f`）内二进制与产物 SHA **三方一致**；ELF `7f454c46` + e_machine=62；blob 6,086,605 B；版本锚点 `"1.65.4"` ×2；`dist/` 2 个前端文件 base64 与 `bundle.js` **逐字节一致**（产物内「查看堆栈 / 只读查看（从容器管理打开）/ 编辑堆栈 / .ro-view」均在位）。
+
+**未完成 / 已知限制**
+- 只读模式仍可切 4 个页签查看，但 LABELS/SETTINGS 里的输入框内容不可选中复制（控件级禁交互的代价）；COMPOSE/.ENV 的编辑器可以自由选中复制。
+- 从容器管理打开时读的是前端已加载的 `stacks` 快照，容器列表未刷新时可能与磁盘最新内容有秒级差异。
+
+**下一步**
+- 视反馈可支持「只读 + 一键跳到堆栈管理编辑」，或把只读弹窗做成容器详情页的一个页签。
+
+---
+
 ## v1.65.3 — 2026-12-11（main 分支）
 
 **编辑堆栈 → SETTINGS 子页新增「备注」区域（并修复设置保存后刷新丢失）**

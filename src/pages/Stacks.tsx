@@ -1261,7 +1261,12 @@ const STACK_NAME_RE = /^[a-z0-9_-]+$/;
 const isValidStackName = (name: string) => STACK_NAME_RE.test(name);
 const STACK_NAME_HINT = "堆栈名称只能包含小写字母、数字、横线(-)和下划线(_)";
 
-function StackEditorModal({ stack, onClose, engineId, onRefresh, tagLibrary = [], onCreateTag, composeTemplates = [], autoDetectWebui = true }: { stack: Stack; onClose: () => void; engineId?: string; onRefresh?: () => void; tagLibrary?: ResourceTag[]; onCreateTag?: (name: string) => Promise<ResourceTag | null>; composeTemplates?: ComposeTemplate[]; autoDetectWebui?: boolean }) {
+/**
+ * 编辑堆栈弹窗（4 页签 COMPOSE / .ENV / LABELS / SETTINGS）。
+ * v1.65.4：导出并支持 `readOnly` —— 容器管理右键「编辑堆栈」以只读方式查看所属堆栈，
+ * 不渲染保存按钮、内容区控件全部不可交互（详见 index.css 的 .ro-view）。
+ */
+export function StackEditorModal({ stack, onClose, engineId, onRefresh, tagLibrary = [], onCreateTag, composeTemplates = [], autoDetectWebui = true, readOnly = false }: { stack: Stack; onClose: () => void; engineId?: string; onRefresh?: () => void; tagLibrary?: ResourceTag[]; onCreateTag?: (name: string) => Promise<ResourceTag | null>; composeTemplates?: ComposeTemplate[]; autoDetectWebui?: boolean; /** v1.65.4 只读查看（不落盘、不写入） */ readOnly?: boolean }) {
   const [activeTab, setActiveTab] = useState<"compose" | "env" | "webui" | "settings">("compose");
   const [composeContent, setComposeContent] = useState(stack.composeContent ?? "");
   const [envContent, setEnvContent] = useState(stack.envContent ?? "");
@@ -1362,6 +1367,8 @@ function StackEditorModal({ stack, onClose, engineId, onRefresh, tagLibrary = []
 
   useEffect(() => {
     if (activeTab !== "webui") return;
+    // v1.65.4 只读查看：不得自动补全并落盘（否则「只看不改」也会写 .stack-meta.json）
+    if (readOnly) return;
     // 设置中心 → 编辑堆栈：自动识别开关关闭时不补全（v1.44.0）
     if (!autoDetectWebui) return;
     const services = parseComposeServices(composeContent, envContent);
@@ -1395,9 +1402,11 @@ function StackEditorModal({ stack, onClose, engineId, onRefresh, tagLibrary = []
         .then(() => onRefresh?.())
         .catch(() => { /* 落盘失败不影响本地展示 */ });
     }
-  }, [activeTab, composeContent, envContent, engineId, stack.name, onRefresh, autoDetectWebui]);
+  }, [activeTab, composeContent, envContent, engineId, stack.name, onRefresh, autoDetectWebui, readOnly]);
 
   const handleSave = async () => {
+    // v1.65.4 只读查看：任何路径（按钮 / 快捷键 / 误触）都不落盘
+    if (readOnly) return;
     // 堆栈名称非法（中文/大写/空格等）或为空：直接拦下，避免落盘后被 Compose 改写产生歧义
     if (!settings.name.trim() || !isValidStackName(settings.name)) {
       setSaveError("堆栈名称不合法：" + STACK_NAME_HINT);
@@ -1551,7 +1560,12 @@ function StackEditorModal({ stack, onClose, engineId, onRefresh, tagLibrary = []
               {stack.icon ? <img src={stack.icon} alt="" className="w-8 h-8 rounded" /> : <Layers size={16} className="text-slate-400" />}
             </div>
             <div>
-              <h2 className="text-base font-semibold text-slate-800">编辑堆栈: {stack.name}</h2>
+              <h2 className="text-base font-semibold text-slate-800 flex items-center gap-2">
+                {readOnly ? "查看堆栈" : "编辑堆栈"}: {stack.name}
+                {readOnly && (
+                  <span className="px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200 text-[10px] font-semibold tracking-wider text-amber-600">只读</span>
+                )}
+              </h2>
               <p className="text-xs text-slate-400">{stack.composeFilePath}</p>
             </div>
           </div>
@@ -1598,13 +1612,14 @@ function StackEditorModal({ stack, onClose, engineId, onRefresh, tagLibrary = []
                 <YamlEditor
                   className="flex-1 min-w-0"
                   value={composeContent}
+                  readOnly={readOnly}
                   onChange={(v) => { setComposeContent(v); setTplHint(null); }}
                   onValidChange={(v) => setYamlValid(v)}
                   onCursorLineChange={(l) => setCaretLine((prev) => (prev === l ? prev : l))}
                   placeholder={"services:\n  web:\n    restart: unless-stopped\n    ports:\n      - \"8080:80\"\n    image: nginx:alpine"}
                 />
-                {/* 右：一键填入模板面板（系统设置 → 编辑堆栈 配置） */}
-                {composeTemplates.length > 0 && (
+                {/* 右：一键填入模板面板（系统设置 → 编辑堆栈 配置；只读查看时不提供） */}
+                {composeTemplates.length > 0 && !readOnly && (
                   <div className="w-52 shrink-0 flex flex-col border border-slate-200 rounded-lg bg-slate-50/60 overflow-hidden">
                     <div className="px-3 py-2 border-b border-slate-100 text-xs font-semibold text-slate-500">
                       一键填入
@@ -1649,27 +1664,33 @@ function StackEditorModal({ stack, onClose, engineId, onRefresh, tagLibrary = []
                   <Wrench size={32} className="mx-auto mb-3 text-slate-300" />
                   <p className="text-sm text-slate-500 mb-1">尚未创建 .env 文件</p>
                   <p className="text-xs text-slate-400 mb-5">环境变量以 KEY=VALUE 格式逐行定义，可被 Compose 中的 {"${VAR}"} 引用</p>
-                  <button
-                    onClick={handleCreateEnvTemplate}
-                    className="px-4 py-2 text-xs font-semibold tracking-wider text-white bg-blue-500 rounded-lg hover:bg-blue-600"
-                  >
-                    CREATE .ENV TEMPLATE
-                  </button>
+                  {/* 只读查看时无可创建：隐藏「生成模板」入口 */}
+                  {!readOnly && (
+                    <button
+                      onClick={handleCreateEnvTemplate}
+                      className="px-4 py-2 text-xs font-semibold tracking-wider text-white bg-blue-500 rounded-lg hover:bg-blue-600"
+                    >
+                      CREATE .ENV TEMPLATE
+                    </button>
+                  )}
                 </div>
               ) : (
                 <>
                   <div className="flex items-center justify-between mb-3">
                     <h3 className="text-sm font-semibold text-slate-700">环境变量编辑</h3>
-                    <button
-                      onClick={handleCreateEnvTemplate}
-                      className="text-xs text-blue-500 hover:text-blue-600 hover:underline"
-                    >
-                      重新生成模板（覆盖当前内容）
-                    </button>
+                    {!readOnly && (
+                      <button
+                        onClick={handleCreateEnvTemplate}
+                        className="text-xs text-blue-500 hover:text-blue-600 hover:underline"
+                      >
+                        重新生成模板（覆盖当前内容）
+                      </button>
+                    )}
                   </div>
                   <EnvEditor
                     value={envContent}
                     onChange={setEnvContent}
+                    readOnly={readOnly}
                     minHeight={320}
                   />
                   <div className="mt-3 p-3 bg-blue-50 rounded-lg border border-blue-100">
@@ -1683,7 +1704,7 @@ function StackEditorModal({ stack, onClose, engineId, onRefresh, tagLibrary = []
           )}
 
           {activeTab === "webui" && (
-            <div className="p-6">
+            <div className={`p-6 ${readOnly ? "ro-view" : ""}`}>
               <div className="flex items-center justify-between mb-4">
                 <div>
                   <h3 className="text-sm font-semibold text-slate-700">Web UI Labels 配置</h3>
@@ -1885,7 +1906,7 @@ function StackEditorModal({ stack, onClose, engineId, onRefresh, tagLibrary = []
           )}
 
           {activeTab === "settings" && (
-            <div className="p-6 space-y-5">
+            <div className={`p-6 space-y-5 ${readOnly ? "ro-view" : ""}`}>
               <div className="grid grid-cols-2 gap-4">
                 <FormField label="堆栈名称" required>
                   <div>
@@ -2020,21 +2041,27 @@ function StackEditorModal({ stack, onClose, engineId, onRefresh, tagLibrary = []
             </span>
           </div>
           <div className="flex items-center gap-2 flex-shrink-0">
-            {saving && <Loader2 size={14} className="animate-spin text-blue-500" />}
-            <button
-              onClick={async () => { await handleSave(); onClose(); }}
-              disabled={saving || nameInvalid || !settings.name.trim()}
-              className="px-4 py-1.5 text-xs font-semibold tracking-wider text-white bg-green-600 rounded hover:bg-green-700 disabled:opacity-50"
-            >
-              确定
-            </button>
-            <button
-              onClick={handleSave}
-              disabled={saving || nameInvalid || !settings.name.trim()}
-              className="px-4 py-1.5 text-xs font-semibold tracking-wider text-white bg-blue-500 rounded hover:bg-blue-600 disabled:opacity-50"
-            >
-              应用
-            </button>
+            {readOnly ? (
+              <span className="text-[11px] text-slate-400 mr-1">只读查看（从容器管理打开）：不会写入任何文件</span>
+            ) : (
+              <>
+                {saving && <Loader2 size={14} className="animate-spin text-blue-500" />}
+                <button
+                  onClick={async () => { await handleSave(); onClose(); }}
+                  disabled={saving || nameInvalid || !settings.name.trim()}
+                  className="px-4 py-1.5 text-xs font-semibold tracking-wider text-white bg-green-600 rounded hover:bg-green-700 disabled:opacity-50"
+                >
+                  确定
+                </button>
+                <button
+                  onClick={handleSave}
+                  disabled={saving || nameInvalid || !settings.name.trim()}
+                  className="px-4 py-1.5 text-xs font-semibold tracking-wider text-white bg-blue-500 rounded hover:bg-blue-600 disabled:opacity-50"
+                >
+                  应用
+                </button>
+              </>
+            )}
             <button
               onClick={onClose}
               className="px-4 py-1.5 text-xs font-semibold tracking-wider text-slate-600 bg-white border border-slate-200 rounded hover:bg-slate-100"
