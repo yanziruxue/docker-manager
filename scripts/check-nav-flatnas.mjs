@@ -74,9 +74,11 @@ ok("NavBoard 卡片级背景优先于组级（effBgImage/effBgBlur/effBgMask）"
   /const effBgMask = app\.bgImage \? \(app\.bgMask \?\? 0\) : \(groupBg\?\.bgMask \?\? 0\);/.test(boardSrc));
 
 // --- #1 页面设置弹窗分类侧栏 ---
-ok("NavPageSettingsModal 分类侧栏 4 类平铺按钮（分区与分组/外观与背景/小组件/网络与模式）",
+ok("NavPageSettingsModal 分类侧栏平铺按钮（分区/分组/外观与背景/小组件/网络与模式）",
   pageModalSrc.includes("SETTING_CATEGORIES") &&
-  pageModalSrc.includes("分区与分组") &&
+  // v1.65.8：原「分区与分组」拆成「分区」「分组」两个子页
+  pageModalSrc.includes('{ id: "zones", label: "分区" },') &&
+  pageModalSrc.includes('{ id: "groups", label: "分组" },') &&
   pageModalSrc.includes("外观与背景") &&
   pageModalSrc.includes("小组件") && pageModalSrc.includes("网络与模式") &&
   // v1.65.2：卡片网格排布收敛为代码内常量，独立的网格布局分类已移除
@@ -94,9 +96,12 @@ ok("★ v1.64.5 顶部搜索栏归入「小组件」：独立的搜索栏分类�
   // 搜索栏开关与 widgets 分支同处一个条件分支内（顺序：搜索栏 → 时钟 → …）
   pageModalSrc.indexOf('{tab === "widgets"') < pageModalSrc.indexOf(">顶部搜索栏</p>") &&
   pageModalSrc.includes("searchBarEnabled"));
-ok("NavPageSettingsModal 按 tab 条件渲染（4 个内容分支，v1.65.2 移除网格布局分类）+ 弹窗加宽 max-w-2xl",
-  // 只数内容分支（`{tab === "x" && (`），底栏的 `{tab === "zones" ? (` 三元不算
-  (pageModalSrc.match(/\{tab === "\w+" &&/g) || []).length === 4 && pageModalSrc.includes("max-w-2xl"));
+ok("NavPageSettingsModal 按 tab 条件渲染（3 个子页分支 + zones/groups 复合分支，v1.65.2 移除网格布局分类）+ 弹窗加宽 max-w-2xl",
+  // 只数内容分支（`{tab === "x" && (`），底栏三元与 v1.65.8 的复合分支不算
+  (pageModalSrc.match(/\{tab === "\w+" &&/g) || []).length === 3 &&
+  // v1.65.8：分区/分组共用一次渲染，按 view 分流
+  pageModalSrc.includes('(tab === "zones" || tab === "groups") && (') &&
+  pageModalSrc.includes("max-w-2xl"));
 ok("★ v1.64.4 导航页设置弹窗定高（切换分类不再跟随内容变高变矮）",
   pageModalSrc.includes("h-[88vh] max-h-[760px]") &&
   // 定高必须配内容区滚动，否则长分类被裁切

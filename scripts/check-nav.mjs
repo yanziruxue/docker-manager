@@ -612,16 +612,28 @@ ok("★ v1.64.2 分区与分组面板可内嵌：embedded 时无遮罩/标题栏
   gs.includes("saveRef.current = () => {") &&
   navSettingsModal.includes("zonesSaveRef.current?.()") &&
   navSettingsModal.includes("saveRef={zonesSaveRef}"));
-ok("★ v1.64.2 导航页设置新增「分区与分组」分类并内嵌该面板（首个分类，标题改名「导航页设置」）",
-  navSettingsModal.includes('{ id: "zones", label: "分区与分组" },') &&
+ok("★ v1.64.2 导航页设置内嵌分区面板（首个分类，标题改名「导航页设置」）",
+  navSettingsModal.includes('{ id: "zones",') &&
   navSettingsModal.includes('{ id: "appearance", label: "外观与背景" },') &&
   navSettingsModal.includes('className="text-base font-semibold text-slate-800">导航页设置</h3>') &&
-  navSettingsModal.includes('{tab === "zones" && (') &&
-  navSettingsModal.includes("<NavZoneGroupSettingsPanel") &&
+  navSettingsModal.includes('<NavZoneGroupSettingsPanel') &&
   navSettingsModal.includes("onSaveNavZones?.(z)") &&
   // 入口可指定分类（顶栏/空态直落 zones）
   navSettingsModal.includes("initialTab?: string;") &&
   navSettingsModal.includes('initialTab && SETTING_CATEGORIES.some((c) => c.id === initialTab) ? initialTab : "appearance"'));
+ok("★ v1.65.8 「分区与分组」拆成「分区」「分组」两个子页（面板 view 分流 + 底栏保存共用）",
+  navSettingsModal.includes('{ id: "zones", label: "分区" },') &&
+  navSettingsModal.includes('{ id: "groups", label: "分组" },') &&
+  navSettingsModal.includes('(tab === "zones" || tab === "groups") && (') &&
+  navSettingsModal.includes('view={tab === "groups" ? "groups" : "zones"}') &&
+  navSettingsModal.includes('(tab === "zones" || tab === "groups") ? (') &&
+  // 面板按 view 分流：zones 子页只留分区列表+外观，groups 子页只留分组列表+组级设置
+  gs.includes('view?: "all" | "zones" | "groups";') &&
+  gs.includes('view !== "groups" && (') &&
+  gs.includes('view !== "zones" && (') &&
+  gs.includes('view === "groups" && (') &&
+  // 新建分组后入口直落 groups 子页
+  navPage.includes('openPageSettings({ tab: "groups", zoneId, groupId: newGroup.id })'));
 ok("★ v1.62.0 卡片背景大小前后端贯通：类型 + 归一化白名单（60–100 默认 100）+ 弹窗滑块 + 应用到其他分区",
   typesSrc.includes("cardBgScale?: number;") &&
   navMod.includes("cardBgScale: num(z?.cardBgScale ?? g0?.cardBgScale, 60, 100, 100),") &&

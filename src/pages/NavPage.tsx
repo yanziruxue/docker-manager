@@ -385,8 +385,8 @@ export function NavPage({ navZones, onSaveNavZones, containers, navPageSettings,
     );
     onSaveNavZones(next);
     const newGroup = next.find((z) => z.id === zoneId)?.groups.slice(-1)[0];
-    // v1.64.2：新建分组后打开「导航页设置 → 分区与分组」并聚焦该分组（原独立分组设置弹窗）
-    if (newGroup) openPageSettings({ tab: "zones", zoneId, groupId: newGroup.id });
+    // v1.64.2：新建分组后打开「导航页设置」并聚焦该分组；v1.65.8 拆子页后直落「分组」页
+    if (newGroup) openPageSettings({ tab: "groups", zoneId, groupId: newGroup.id });
   };
 
   // 进入页面 / 切换分区时把当前选中分区写回 URL（支持深链回看）

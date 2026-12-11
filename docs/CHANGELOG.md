@@ -18,6 +18,29 @@
 
 ---
 
+## v1.65.8 — 2026-12-11（main 分支）
+
+**导航页设置「分区与分组」拆成「分区」「分组」两个子页**
+
+**已完成**
+- 需求：原「导航页设置 → 分区与分组」一个分类里，分区列表 / 分组列表 / 分区外观 / 组级设置全塞在一页；拆成「分区」「分组」两个子页，互不串台。
+- `src/components/NavPageSettingsModal.tsx`：分类侧栏 `{ id: "zones", label: "分区与分组" }` 改为两条——`{ id: "zones", label: "分区" }` + `{ id: "groups", label: "分组" }`（保留 `zones` id 兼容旧深链/入口）；两 tab 共用一次面板渲染，按 `view={tab === "groups" ? "groups" : "zones"}` 分流；底栏「保存分区与分组」按钮两页均显示（仍是单按钮）。
+- `src/components/NavGroupSettingsModal.tsx`：新增 `view?: "all" | "zones" | "groups"`（默认 `all` 保持独立弹窗原样；当前只有 embedded 内嵌形态在用）。按 view 控制：分区列表 `view !== "groups"`、分组列表 `view !== "zones"`、分区外观 `view !== "groups"`、组级设置 `view !== "zones"`；`groups` 子页顶部补「选择分区」平铺按钮条（铁律禁下拉），切换分区即换分组列表/组级设置目标。两页共用同一 draft 与 `selectedZoneId`，切页不丢选中态。
+- `src/pages/NavPage.tsx`：新建分组后自动打开设置，入口由 `tab:"zones"` 改为 `tab:"groups"`（直落分组页并聚焦新分组）；「新建分区」两处入口仍落 `zones`（语义不变）。
+- `scripts/check-nav.mjs`：原 v1.64.2 分类断言松开文案硬编码，新增 v1.65.8 断言（两个分类 id/label、复合条件渲染、view 分流、面板按 view 四段条件、新建分组入口落 groups）。**304 ok / 0 FAIL**。
+- `scripts/check-nav-flatnas.mjs`：分类平铺断言改为要求两个新分类；tab 分支断言由「4 个 `{tab === "x" &&`」改为「3 个普通分支 + zones/groups 复合分支」。**75 PASS / 0 FAIL**。
+- 端到端验证（CDP headless）：打开导航页设置，分别点「分区」「分组」子页——
+  - 分区页：侧栏高亮「分区」，有分区列表 + 分区外观（卡片布局/间距/大小/图标大小/卡片样式/图标形状），**无**分组列表与组级设置；
+  - 分组页：侧栏高亮「分组」，有分区选择条 + 分组列表 + 组级设置（标题颜色/自动隐藏标题/组级卡片背景），**无**分区外观；
+  - 两页均只有一个「保存分区与分组」按钮，JS 异常 0。截图 `.workbuddy/artifacts/v1658-zones-page.png`、`v1658-groups-page.png`。
+
+**未完成 / 已知限制**
+- 首次打开设置弹窗默认仍落「外观与背景」（继承原「页面设置」语义），未改为默认落「分区」——如需调整另开一批。
+- 独立弹窗形态（`view="all"`）已无调用方，保留仅为兼容，未做真机验证。
+
+**下一步**
+- 无。
+
 ## v1.65.7 — 2026-12-11（main 分支）
 
 **LABELS 页「WebUI 端口」拆成「协议下拉 + 端口输入」两段，协议参与内网地址拼接**

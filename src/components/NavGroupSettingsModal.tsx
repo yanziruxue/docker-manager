@@ -171,6 +171,7 @@ export function NavZoneGroupSettingsPanel({
   onClose,
   embedded = false,
   saveRef,
+  view = "all",
 }: {
   /** 导航分区（v1.52.0）：分区 → 分组 → 卡片三级 */
   zones: NavZone[];
@@ -195,6 +196,13 @@ export function NavZoneGroupSettingsPanel({
    * 每次渲染把「当前草稿的保存函数」写入该 ref，外层按钮直接调用。
    */
   saveRef?: React.MutableRefObject<(() => void) | null>;
+  /**
+   * v1.65.8：子页视图（仅内嵌形态使用；独立弹窗恒 "all" 保持原样）——
+   * - "all"：分区列表 + 分组列表 + 分区外观 + 组级设置（原样）
+   * - "zones"：只显示「分区列表 + 分区外观」（分组子页拆走）
+   * - "groups"：只显示「分组列表 + 组级设置」，并在顶部补分区选择条（分区子页拆走）
+   */
+  view?: "all" | "zones" | "groups";
 }) {
   const [draft, setDraft] = useState<NavZone[]>(() =>
     (zones || []).map((z) => {
@@ -500,9 +508,10 @@ export function NavZoneGroupSettingsPanel({
         )}
 
         <div className={embedded ? "space-y-4" : "flex-1 overflow-hidden flex"}>
-          {/* 左侧：上=分区列表，下=当前分区下的分组列表 */}
+          {/* 左侧：上=分区列表，下=当前分区下的分组列表（v1.65.8：按 view 拆分到两个子页） */}
           <div className={embedded ? "space-y-3" : "w-[42%] min-w-[260px] flex flex-col border-r border-slate-100 bg-slate-50/40"}>
-            {/* 左上：分区列表 */}
+            {/* 左上：分区列表（仅 all / zones 子页显示） */}
+            {view !== "groups" && (
             <div className={embedded ? "p-3 space-y-1.5 border border-slate-100 rounded-xl bg-slate-50/40" : "flex-1 overflow-y-auto p-3 space-y-1.5 border-b border-slate-100"}>
               <div className="flex items-center justify-between px-1 pb-1.5">
                 <p className="text-[11px] font-semibold tracking-wide text-slate-500 uppercase">分区（共 {draft.length} 个）</p>
@@ -601,8 +610,26 @@ export function NavZoneGroupSettingsPanel({
                 })
               )}
             </div>
+            )}
 
-            {/* 左下：当前分区下的分组列表 */}
+            {/* v1.65.8：groups 子页——分区选择条（平铺按钮，铁律禁下拉）+ 当前分区下的分组列表 */}
+            {view === "groups" && (
+            <div className="p-3 space-y-1.5 border border-slate-100 rounded-xl bg-slate-50/40">
+              <p className="text-[11px] font-semibold tracking-wide text-slate-500 uppercase">选择分区（共 {draft.length} 个）</p>
+              {draft.length === 0 ? (
+                <p className="text-[12px] text-slate-400 px-1 py-2">还没有分区，请先到「分区」子页新建</p>
+              ) : (
+                <Segmented
+                  value={selectedZoneId}
+                  options={draft.map((z) => ({ value: z.id, label: z.name }))}
+                  onChange={(v) => { setSelectedZoneId(v); setEditingGroupId(null); }}
+                />
+              )}
+            </div>
+            )}
+
+            {/* 左下：当前分区下的分组列表（仅 all / groups 子页显示） */}
+            {view !== "zones" && (
             <div className={embedded ? "p-3 space-y-1.5 border border-slate-100 rounded-xl bg-slate-50/40" : "flex-1 overflow-y-auto p-3 space-y-1.5"}>
               <div className="flex items-center justify-between px-1 pb-1.5">
                 <p className="text-[11px] font-semibold tracking-wide text-slate-500 uppercase truncate">
@@ -686,9 +713,11 @@ export function NavZoneGroupSettingsPanel({
                 ))
               )}
             </div>
+            )}
           </div>
 
-          {/* 右侧：分区外观配置（v1.52.3 起外观归属分区，该分区下所有分组共享） */}
+          {/* 右侧上：分区外观配置（v1.52.3 起外观归属分区，该分区下所有分组共享）—— v1.65.8 仅 all/zones 子页 */}
+          {view !== "groups" && (
           <div className={embedded ? "space-y-3.5" : "flex-1 overflow-y-auto p-4 space-y-3.5"}>
             {!activeZone ? (
               <p className="text-[12px] text-slate-400">请选择左侧分区以配置其卡片外观</p>
@@ -863,8 +892,19 @@ export function NavZoneGroupSettingsPanel({
                     onChange={(v) => patchZone({ iconShape: v })}
                   />
                 </section>
+              </>
+            )}
+          </div>
+          )}
 
-                {/* ===== v1.55.0 分组设置（照搬 FlatNas GroupSettingsModal）：标题颜色 / 自动隐藏标题 / 组级卡片背景 ===== */}
+          {/* v1.65.8：右下——组级设置（照搬 FlatNas GroupSettingsModal），仅 all / groups 子页显示 */}
+          {view !== "zones" && (
+          <div className={embedded ? "space-y-3.5" : "flex-1 overflow-y-auto p-4 space-y-3.5"}>
+            {!activeZone ? (
+              <p className="text-[12px] text-slate-400">请选择分区以配置其下分组</p>
+            ) : (
+              <>
+                {/* ===== v1.55.0 分组设置：标题颜色 / 自动隐藏标题 / 组级卡片背景 ===== */}
                 <section className="rounded-xl border border-slate-100 bg-slate-50/60 p-3 space-y-3">
                   <p className="text-xs font-medium text-slate-600">👥 分组设置（照搬 FlatNas）</p>
                   <div>
@@ -955,6 +995,7 @@ export function NavZoneGroupSettingsPanel({
               </>
             )}
           </div>
+          )}
         </div>
 
         {/* v1.64.2：内嵌形态下本操作条整体不渲染 —— 导入书签与保存分区与分组

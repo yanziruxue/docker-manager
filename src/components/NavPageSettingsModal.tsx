@@ -6,6 +6,7 @@
  * v1.64.5：顶部搜索栏本身是小部件，原独立分类并入「小组件」，作为该分类第一块。
  * v1.65.2：分类收敛为 4 类（分区与分组 / 外观与背景 / 小组件 / 网络与模式）——
  * 卡片网格排布改为代码内常量（src/lib/nav-grid.ts）恒开，设置页不再暴露开关。
+ * v1.65.8：原「分区与分组」一类拆成「分区」「分组」两个子页（分区列表+外观 / 分组列表+组级设置）。
  * 保存经 onSave 整体落盘（服务端 normalizeNavPageSettings 兜底校验）。
  * 铁律：弹窗无下拉框、全部平铺（check-nav 锁定）。
  */
@@ -59,7 +60,9 @@ const ROTATE_SEC_OPTIONS = [
 /** v1.55.0 分类侧栏（照搬 FlatNas SettingsModal 左侧分类导航）：单列长表单 → 分类 + 右侧内容区 */
 const SETTING_CATEGORIES: { id: string; label: string }[] = [
   // v1.64.2：原独立「分区与分组设置」弹窗融入本弹窗，作为首个分类（结构类设置优先）
-  { id: "zones", label: "分区与分组" },
+  // v1.65.8：拆成「分区」「分组」两个子页；保留 id=zones 兼容旧深链/入口
+  { id: "zones", label: "分区" },
+  { id: "groups", label: "分组" },
   { id: "appearance", label: "外观与背景" },
   // v1.64.5：原独立「搜索栏」分类并入「小组件」（顶部搜索栏本身也是小组件）
   { id: "widgets", label: "小组件" },
@@ -226,14 +229,17 @@ export function NavPageSettingsModal({
             ))}
           </nav>
           <div className="flex-1 overflow-y-auto p-4 space-y-4">
-          {/* v1.64.2：原独立「分区与分组设置」弹窗已融入本弹窗，作为首个分类 */}
-          {tab === "zones" && (
+          {/* v1.64.2：原独立「分区与分组设置」弹窗已融入本弹窗；v1.65.8 拆成「分区」「分组」两个子页 */}
+          {(tab === "zones" || tab === "groups") && (
             <>
               <p className="text-[11px] text-slate-400 leading-relaxed">
-                分区的增删改、分组排序与卡片外观在这里完成；改动点下方「保存分区与分组」立即生效（本弹窗底部此时只有「关闭」，不受影响）。
+                {tab === "zones"
+                  ? "分区的增删改、排序与卡片外观在这里完成；改动点下方「保存分区与分组」立即生效。"
+                  : "分组的增删改、排序与标题/背景设置在这里完成；改动点下方「保存分区与分组」立即生效。"}
               </p>
               <NavZoneGroupSettingsPanel
                 embedded
+                view={tab === "groups" ? "groups" : "zones"}
                 zones={zones || []}
                 initialZoneId={initialZoneId}
                 initialGroupId={initialGroupId}
@@ -868,7 +874,7 @@ export function NavPageSettingsModal({
         {/* v1.64.2：「分区与分组」分类是即时落盘（面板内「保存分区与分组」），
             此时底部只留「关闭」——避免出现两个「保存」按钮，让用户以为改分区会被一起保存 */}
         <div className="flex items-center justify-end gap-2 px-5 py-3 border-t border-slate-100">
-          {tab === "zones" ? (
+          {(tab === "zones" || tab === "groups") ? (
             <>
               {/* v1.64.2：导入书签与保存分区与分组统一收在本弹窗底栏（面板内容长，沉底找不到） */}
               {onImportBookmarks && (
