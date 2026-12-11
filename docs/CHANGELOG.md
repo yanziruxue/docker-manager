@@ -18,6 +18,30 @@
 
 ---
 
+## v1.65.3 — 2026-12-11（main 分支）
+
+**编辑堆栈 → SETTINGS 子页新增「备注」区域（并修复设置保存后刷新丢失）**
+
+**已完成**
+- 需求：SETTINGS 页原来只有 堆栈名称 / 图标 / 标签 / 描述，缺一块可写多行说明的地方；新增「备注」多行输入（4 行、可纵向拉伸），用于维护窗口、依赖关系、升级前备份路径等。
+- `src/types.ts`：`StackSettings` 新增 `remark?: string`（注释写明只落 `.stack-meta.json`、不进 compose）。
+- `src/transforms.ts`：`transformStacks` 的 settings 白名单重建补 `remark: s.settings?.remark || ""` —— ★该函数只挑已知字段，漏加会**静默丢备注**（同 v1.55.0 `normalizeNavGroup` 的坑）。
+- `src/pages/Stacks.tsx`：`settings` 初始化补 `remark: stack.settings?.remark || ""`；SETTINGS 子页「描述」下方新增 `FormField label="备注"` + `<textarea rows={4}>`，hint 标注「仅本地保存（.stack-meta.json），不写入 compose、不影响容器运行」。
+- `server/docker.ts`：`saveStackSettings` 改为**双写**——`updated.settings = { ...prevSettings, ...settingFields }`（`settingFields` 剔除 `webuiLabels`），顶层仍保留原展开值。原因：`getStacks` 一直从 `meta.settings` 子对象读设置，而历史实现只把设置摊平写顶层 → 保存后刷新即丢（备注、超时、自动更新等都回默认值）；不修这条，备注存了也读不回来。
+- 门禁 `scripts/check-stack-create.mjs`：14 → **23 PASS**，新增 9 条：types 字段 / 初始化兜底 / SETTINGS 页 textarea / server 双写 / 真实 `transformStacks` 行为断言（raw 带 `remark: "夜间维护"` 转换后仍保留）+ 1 条 esbuild 负向（删掉 remark 兜底重新编译 → 转换结果必丢备注）。
+- 验证：
+  - 静态：双 `tsc --noEmit` exit 0；`check-stack-create` **23 PASS**（含负向）；`npm run test:gates` 全组 FAIL=0。
+  - 产物：二进制 131,009,728 B，SHA-256 `cf1a3bd030d4bc08…826b5be75`；zip 43,306,886 B（`22ba710b…4f37ea3`）/ deb 43,026,004 B（`40d8b4cc…8e23304`）内二进制与产物 SHA **三方一致**；ELF `7f454c46` + e_machine=62；blob 6,084,937 B；版本锚点 `"1.65.3"` ×2；`dist/` 2 个前端文件 base64 与 `bundle.js` 内嵌**逐字节一致**（二进制前缀 HIT，产物内「备注 / 仅本地保存 / 维护窗口、依赖关系」与 `remark` 属性均在位）。
+
+**未完成 / 已知限制**
+- 备注只在编辑弹窗内可见，堆栈列表/详情未展示（需要的话可加到列表悬浮提示或详情页）。
+- 老堆栈若历史上保存过设置（只有元文件顶层字段、没有 `settings` 子对象），升级后第一次保存前仍读不到旧值（UI 显示默认）；保存一次即修复，未强制迁移。
+
+**下一步**
+- 视反馈把备注透出到堆栈列表（悬浮 tooltip / 详情面板）。
+
+---
+
 ## v1.65.2 — 2026-12-10（main 分支）
 
 **卡片网格排布从页面设置项收敛为代码内常量（设置页不再对外开放）**

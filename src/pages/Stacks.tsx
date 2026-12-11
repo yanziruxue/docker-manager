@@ -1281,6 +1281,7 @@ function StackEditorModal({ stack, onClose, engineId, onRefresh, tagLibrary = []
     autoUpdateEnabled: stack.settings?.autoUpdateEnabled ?? false,
     autoUpdateMode: stack.settings?.autoUpdateMode || "notify",
     tags: stack.settings?.tags || [],
+    remark: stack.settings?.remark || "",
   }));
   const [yamlValid, setYamlValid] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -1984,6 +1985,17 @@ function StackEditorModal({ stack, onClose, engineId, onRefresh, tagLibrary = []
 
               <FormField label="描述">
                 <Input value={settings.description} onChange={(val) => setSettings({ ...settings, description: val })} />
+              </FormField>
+
+              {/* v1.65.3 备注：多行自由文本，只落 .stack-meta.json（不进 compose、不参与启动） */}
+              <FormField label="备注" hint="仅本地保存（.stack-meta.json），不写入 compose、不影响容器运行">
+                <textarea
+                  value={settings.remark || ""}
+                  onChange={(e) => setSettings({ ...settings, remark: e.target.value })}
+                  rows={4}
+                  placeholder="维护窗口、依赖关系、升级前备份路径等，例如：依赖 nas-db；升级前先备份 /volume1/docker/demo"
+                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg resize-y focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400 transition-all"
+                />
               </FormField>
             </div>
           )}

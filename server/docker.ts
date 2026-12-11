@@ -2398,7 +2398,18 @@ export async function saveStackSettings(
     try { existing = JSON.parse(raw); } catch { /* ignore */ }
   }
 
-  const updated = { ...existing, ...settings, updatedAt: new Date().toISOString() };
+  // v1.65.3：getStacks 从 meta.settings 子对象读设置，而历史实现只把设置摊平写顶层
+  // → 保存后刷新即丢（备注/超时/自动更新等全回到默认）。改为双写：顶层保留（兼容旧读取与人工查看），
+  // settings 子对象同步（前端回读真源）。webuiLabels 属 LABELS 页字段，不进 settings。
+  const settingFields: any = { ...(settings || {}) };
+  delete settingFields.webuiLabels;
+  const prevSettings: any = existing && typeof existing.settings === "object" && existing.settings ? existing.settings : {};
+  const updated = {
+    ...existing,
+    ...settings,
+    settings: { ...prevSettings, ...settingFields },
+    updatedAt: new Date().toISOString(),
+  };
   // iconUrl 与 icon 字段同步：getStacks 读取 meta.icon，设置表单写入 settings.iconUrl
   if (settings.iconUrl !== undefined) updated.icon = settings.iconUrl;
   if (settings.description !== undefined) updated.description = settings.description;

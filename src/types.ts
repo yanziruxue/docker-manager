@@ -337,6 +337,11 @@ export interface StackSettings {
   autoUpdateMode: "notify" | "auto";
   /** 堆栈级标签（编辑堆栈 → SETTINGS 页选择，与容器/标签库共用同一套标签）；存于 .stack-meta.json 顶层 */
   tags?: ResourceTag[];
+  /**
+   * v1.65.3 备注（编辑堆栈 → SETTINGS 页，多行纯文本）：
+   * 只写 .stack-meta.json 的 settings 子对象，不进 compose / 不影响启动；用于维护窗口、依赖关系、迁移备忘等。
+   */
+  remark?: string;
 }
 
 export interface Stack {

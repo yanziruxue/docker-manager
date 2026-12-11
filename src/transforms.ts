@@ -308,6 +308,8 @@ export function transformStacks(raw: any[]): Stack[] {
         autoUpdateEnabled: s.settings?.autoUpdateEnabled ?? false,
         autoUpdateMode: s.settings?.autoUpdateMode || "notify" as const,
         tags: (s as any).tags || [],
+        // v1.65.3 备注：走 settings 白名单重建，漏加会静默丢字段
+        remark: s.settings?.remark || "",
       },
       envContent: s.envContent || "",
       webuiLabels: s.webuiLabels || [],

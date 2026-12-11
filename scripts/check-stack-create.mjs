@@ -87,15 +87,40 @@ const raw = {
   envContent: "",
   webuiLabels: [],
   containers: [],
-  settings: { autoStart: false, forceRecreate: false, timeout: 60, autoUpdate: false },
+  settings: { autoStart: false, forceRecreate: false, timeout: 60, autoUpdate: false, remark: "夜间维护" },
   tags: [],
 };
 const st = transformStacks([raw])[0];
 eq("转换后 settings.name = 堆栈名", st.settings.name, "demo");
 eq("转换后 composeContent 原样保留", st.composeContent, raw.composeContent);
 eq("转换后 webuiLabels 为数组", Array.isArray(st.webuiLabels), true);
+eq("转换后 settings.remark 保留（备注不被白名单重建丢弃）", st.settings.remark, "夜间维护");
 ok("转换后 settings.name.length 不再抛错", (() => {
   try { return st.settings.name.length > 0; } catch { return false; }
+})());
+
+/* ---------- ⑤ SETTINGS 页备注（v1.65.3） ---------- */
+const typesSrc = fs.readFileSync(path.join(ROOT, "src", "types.ts"), "utf-8");
+const srvSrc = fs.readFileSync(path.join(ROOT, "server", "docker.ts"), "utf-8");
+ok("types.ts StackSettings.remark 字段存在", typesSrc.includes("remark?: string;"));
+ok("StackEditorModal settings 初始化含 remark 兜底", src.includes('remark: stack.settings?.remark || ""'));
+ok("SETTINGS 子页渲染「备注」多行输入（textarea）",
+  src.includes('label="备注"') && src.includes("settings.remark") && src.includes("<textarea"));
+ok("saveStackSettings 双写 meta.settings（否则保存后刷新丢设置）",
+  /settings: \{ \.\.\.prevSettings, \.\.\.settingFields \}/.test(srvSrc) &&
+  srvSrc.includes("delete settingFields.webuiLabels"));
+
+/** 负向证据：删掉 transforms 的 remark 兜底后，同一份 raw 转换结果必然丢备注 */
+const xfNoRemark = xfSrc.replace(/\n\s*\/\/ v1\.65\.3 备注[^\n]*\n\s*remark: s\.settings\?\.remark \|\| "",/, "");
+ok("负向：删掉 transforms 的 remark 兜底后转换结果丢失备注", await (async () => {
+  if (xfNoRemark === xfSrc) return false;
+  const b = await esbuild.build({
+    stdin: { contents: xfNoRemark, loader: "ts", resolveDir: path.join(ROOT, "src") },
+    bundle: true, write: false, platform: "node", format: "esm", target: "node20",
+  });
+  const mod = await import("data:text/javascript;base64," + Buffer.from(b.outputFiles[0].text).toString("base64"));
+  const out = mod.transformStacks([raw])[0];
+  return out.settings.remark === undefined;
 })());
 
 /* ---------- ④ 负向证据：证明这道门禁确实拦得住回归 ---------- */
