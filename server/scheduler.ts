@@ -342,15 +342,29 @@ export async function checkEngineImages(engineId: string, onlyRef?: string): Pro
     }
     // 镜像检查汇总也写入持久化通知中心（v1.43.18 起在通知中心展示「全部为最新」这类结果）。
     // 直接落盘、不触发 Webhook/邮件（避免每日检查都外发一封「全部最新」邮件），仅作应用内事件日志。
-    recordNotification({
-      engineId,
-      level: entry.updates > 0 ? "warning" : "success",
-      title: "镜像更新检查完成",
-      summary:
-        entry.updates > 0
-          ? `检查 ${entry.checked} 个，${entry.updates} 个有可用更新，${Math.max(0, entry.checked - entry.updates)} 个为最新`
-          : `全部镜像均为最新（已检查 ${entry.checked} 个）`,
-    });
+    // v1.65.10：单镜像检查（onlyRef）的汇总改用**本次结果** sum（checked=1）——
+    // 原先用合并后的全量缓存 entry 统计，文案写成「检查 N 个（N=全部）」，误导为全部镜像都检查了。
+    if (onlyRef) {
+      recordNotification({
+        engineId,
+        level: sum.updates > 0 ? "warning" : "success",
+        title: `镜像更新检查完成：${onlyRef}`,
+        summary:
+          sum.updates > 0
+            ? `镜像 ${onlyRef} 检测到新版本`
+            : `镜像 ${onlyRef} 已是最新（本次仅检查该镜像）`,
+      });
+    } else {
+      recordNotification({
+        engineId,
+        level: entry.updates > 0 ? "warning" : "success",
+        title: "镜像更新检查完成",
+        summary:
+          entry.updates > 0
+            ? `检查 ${entry.checked} 个，${entry.updates} 个有可用更新，${Math.max(0, entry.checked - entry.updates)} 个为最新`
+            : `全部镜像均为最新（已检查 ${entry.checked} 个）`,
+      });
+    }
   } catch (e: any) {
     log.warn(`镜像更新通知触发失败：${e?.message || e}`);
   }

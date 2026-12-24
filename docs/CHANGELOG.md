@@ -18,6 +18,15 @@
 
 ---
 
+## v1.65.10 — 2026-12-24（main 分支）
+
+**单镜像「检查更新」通知文案修正**
+
+**已完成**
+- 问题：镜像管理页右键单镜像「检查更新」实际只对这 1 个镜像发起 registry manifest 请求（`sum.checked = 1`），但通知中心的汇总通知用的是**合并后的全量缓存**统计（`saveImageCache(merge=true)` 后 `entry.checked = 全部镜像数`），文案写成「检查 N 个，X 个有可用更新」/「全部镜像均为最新（已检查 N 个）」——N 是全部镜像数，看起来像所有镜像都检查了，误导。
+- `server/scheduler.ts` `checkEngineImages`：汇总通知（`recordNotification`，仅应用内事件日志、不发 Webhook/邮件）按模式分流——单镜像（`onlyRef`）改用**本次结果** `sum`：title「镜像更新检查完成：repo:tag」，summary「镜像 X 检测到新版本」/「镜像 X 已是最新（本次仅检查该镜像）」，level 按 `sum.updates` 判断；全量检查路径文案不变。缓存合并逻辑（防止覆盖其它镜像结果）与「检测到可用更新」通知（本就只对本次新出现的更新发）不动。
+- 验证：双端 tsc 0 错；check-notify-wiring **35 PASS**；全量门禁 test:gates **30 组 EXIT=0**。
+
 ## v1.65.9 — 2026-12-11（main 分支）
 
 **访客统计页脚固定到视口左下角**
