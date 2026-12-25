@@ -64,6 +64,34 @@ import { PasswordInput } from "../components/PasswordInput";
 import { ActivityPanel } from "../components/ActivityPanel";
 import type { SchedulerStatus } from "../types";
 
+/**
+ * 侧栏分区顺序（v1.41.6 按用户指定顺序调整）：
+ *   用户 → 列显隐 → 引擎配置 → 标签管理 → 编辑堆栈 → 页面设置
+ *   → 镜像更新 → 备份管理 → 通知 → 日志 → 硬件信息 → 系统更新
+ *
+ * ★ 纯展示顺序调整：**key 与各分区内部的 JSX 条件分支一律不动**，故数据加载
+ *   （loadBackups / loadAppInfo / loadLogs / notify 自检 等）行为完全不变。
+ *   下方 `activeSection === "xxx"` 的 JSX 块顺序与本数组**无关**（各自独立三元），
+ *   调整本数组不会影响渲染逻辑。
+ *
+ * v1.65.12 提为模块级导出：顶栏「设置中心」悬停菜单（TopBar）复用同一份数据源，防止两处漂移。
+ */
+export const SETTINGS_SECTIONS: { key: string; label: string; icon: React.ReactNode }[] = [
+  { key: "user", label: "用户", icon: <User size={16} /> },
+  { key: "colvis", label: "列显隐", icon: <Columns size={16} /> },
+  { key: "docker", label: "引擎配置", icon: <Container size={16} /> },
+  { key: "tags", label: "标签管理", icon: <TagsIcon size={16} /> },
+  { key: "compose", label: "编辑堆栈", icon: <FileCode2 size={16} /> },
+  { key: "modal", label: "页面设置", icon: <Timer size={16} /> },
+  { key: "images", label: "图像管理", icon: <ImageIcon size={16} /> },
+  { key: "scheduler", label: "镜像更新", icon: <Clock size={16} /> },
+  { key: "backup", label: "备份管理", icon: <Package size={16} /> },
+  { key: "notifications", label: "通知", icon: <Bell size={16} /> },
+  { key: "applogs", label: "日志", icon: <FileText size={16} /> },
+  { key: "activity", label: "硬件信息", icon: <Activity size={16} /> },
+  { key: "update", label: "系统更新", icon: <Download size={16} /> },
+];
+
 /** 页面显示控制（v1.51.4）：可隐藏的一级页面（设置中心固定可见，不在此列） */
 const PAGE_VISIBILITY: { key: PageKey; label: string }[] = [
   { key: "navigation", label: "导航" },
@@ -1053,6 +1081,11 @@ function ReleaseNotesView({ notes }: { notes: string }) {
 
 export function Settings({ settings, activeEngineId, engines, onActiveEngineChange, onEnginesChange, onSaveSettings, updateInfo, onUpdateInfoChange, currentUser, initialSection }: SettingsProps) {
   const [activeSection, setActiveSection] = useState(initialSection || "docker");
+  // v1.65.12：顶栏「设置中心」悬停菜单在设置页内二次跳转（页面不重挂）时同步分区；
+  // initialSection 非空才生效，App 端每次点击先清空再设置以支持同名分区重复跳转
+  useEffect(() => {
+    if (initialSection) setActiveSection(initialSection);
+  }, [initialSection]);
   const [data, setData] = useState<SystemSettings>(settings || getDefaultSettings());
   const [settingsLoaded, setSettingsLoaded] = useState(!!settings);
 
@@ -2188,21 +2221,7 @@ export function Settings({ settings, activeEngineId, engines, onActiveEngineChan
    *   下方 `activeSection === "xxx"` 的 JSX 块顺序与本数组**无关**（各自独立三元），
    *   调整本数组不会影响渲染逻辑。
    */
-  const sections = [
-    { key: "user", label: "用户", icon: <User size={16} /> },
-    { key: "colvis", label: "列显隐", icon: <Columns size={16} /> },
-    { key: "docker", label: "引擎配置", icon: <Container size={16} /> },
-    { key: "tags", label: "标签管理", icon: <TagsIcon size={16} /> },
-    { key: "compose", label: "编辑堆栈", icon: <FileCode2 size={16} /> },
-    { key: "modal", label: "页面设置", icon: <Timer size={16} /> },
-    { key: "images", label: "图像管理", icon: <ImageIcon size={16} /> },
-    { key: "scheduler", label: "镜像更新", icon: <Clock size={16} /> },
-    { key: "backup", label: "备份管理", icon: <Package size={16} /> },
-    { key: "notifications", label: "通知", icon: <Bell size={16} /> },
-    { key: "applogs", label: "日志", icon: <FileText size={16} /> },
-    { key: "activity", label: "硬件信息", icon: <Activity size={16} /> },
-    { key: "update", label: "系统更新", icon: <Download size={16} /> },
-  ];
+  const sections = SETTINGS_SECTIONS;
 
   // ============ 标签库（设置 → 标签管理，全局 ResourceTag 列表） ============
   const tags = Array.isArray(data.tags) ? data.tags : [];

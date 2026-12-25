@@ -18,6 +18,26 @@
 
 ---
 
+## v1.65.12 — 2026-12-25（main 分支）
+
+**顶栏「设置中心」悬停分区菜单（用户截图指认追加）**
+
+**已完成**
+- 顶栏导航「设置中心」项鼠标悬停弹出全部分区下拉菜单（13 项，与设置页内标题栏菜单同交互样式），点击直接进入设置页对应分区；菜单本身不高亮当前分区（仅跳转入口）。
+- `src/pages/Settings.tsx`：分区列表提为模块级导出 `SETTINGS_SECTIONS`（TopBar 复用同一数据源防两处漂移）；新增 effect 响应 `initialSection` 变化（设置页内二次跳转页面不重挂也能切分区）。
+- `src/components/TopBar.tsx`：新增 `onOpenSettingsSection` prop；设置中心项包悬停区（JS hover 状态 + **fixed 定位**——nav 是 `overflow-x-auto` 滚动容器，absolute 面板会被裁剪；面板为 wrapper DOM 后代，指针移入不触发 mouseleave）。
+- `src/App.tsx`：`settingsFocusSection` 改为可写；`openSettingsSection` 每次点击先清空再异步设置（支持同名分区重复跳转）+ 切到 settings 页。
+- `scripts/check-backup-naming.mjs`：★断言随实现同改——sections 数组定位锚从组件内联 `const sections = [` 改为优先扫 `export const SETTINGS_SECTIONS`（旧锚回退），否则 5 项断言假红。
+- 验证：双 tsc 0 错；全量门禁 test:gates **30 组 EXIT=0**（check-backup-naming 48 PASS）。
+
+**未完成 / 已知限制**
+- 无。
+
+**下一步**
+- 无。
+
+---
+
 ## v1.65.11 — 2026-12-25（main 分支）
 
 **堆栈页容器详情就地打开（不跳页）＋ 设置中心标题栏悬停分区菜单**

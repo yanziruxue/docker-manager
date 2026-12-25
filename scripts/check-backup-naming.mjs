@@ -160,8 +160,14 @@ ok("服务端 permission-check 接口保留（排障/CLI 仍需要）", /api\/sy
 console.log("\n── ⑤ 系统设置侧栏分区顺序 ──");
 
 // 从源码里抽出 sections 数组的 { key, label } 序列（按出现顺序）
+// v1.65.12：Settings 的 sections 提为模块级导出 SETTINGS_SECTIONS（顶栏悬停菜单复用同一数据源），优先扫新锚，旧锚回退
 const sectionsBlock = (() => {
-  const i = settingsTsx.indexOf("const sections = [");
+  let i = settingsTsx.indexOf("export const SETTINGS_SECTIONS");
+  if (i >= 0) {
+    const j = settingsTsx.indexOf("\n];", i);
+    return j < 0 ? "" : settingsTsx.slice(i, j);
+  }
+  i = settingsTsx.indexOf("const sections = [");
   if (i < 0) return "";
   const j = settingsTsx.indexOf("\n  ];", i);
   return j < 0 ? "" : settingsTsx.slice(i, j);

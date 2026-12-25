@@ -704,7 +704,13 @@ export default function App() {
 
   // v1.53.1：图标库目录固定 <data>/图标，「前往图标库目录设置」跳转链路整体移除；
   // settingsFocusSection 机制保留（initialSection 为 Settings 通用定位入口）
-  const [settingsFocusSection] = useState("");
+  // v1.65.12：顶栏「设置中心」悬停分区菜单直跳——每次点击先清空再异步设置，支持同名分区重复跳转（页内手动切走后仍可回跳）
+  const [settingsFocusSection, setSettingsFocusSection] = useState("");
+  const openSettingsSection = (key: string) => {
+    setSettingsFocusSection("");
+    setTimeout(() => setSettingsFocusSection(key), 0);
+    setPage("settings");
+  };
 
   // 会话级页面持久化（v1.50.7）：页面变化即写入 sessionStorage，刷新后恢复
   useEffect(() => {
@@ -1063,6 +1069,7 @@ export default function App() {
       updateAvailable={appUpdateAvailable}
       appVersion={runtimeVersion}
       hiddenPages={settings?.modal?.hiddenPages || []}
+      onOpenSettingsSection={openSettingsSection}
       onRefresh={() => activeEngineId && loadEngineData(activeEngineId)}
       refreshing={dataLoading}
       unreadCount={unreadCount}

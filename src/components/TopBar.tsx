@@ -1,10 +1,11 @@
-import React from "react";
+import React, { useRef, useState } from "react";
 import {
   Bell, RefreshCw, UserCircle, LogOut, Boxes, LayoutDashboard, Container, Layers,
-  Image as ImageIcon, Database, Network, Settings, Compass,
+  Image as ImageIcon, Database, Network, Settings, Compass, ChevronDown,
 } from "lucide-react";
 import type { PageKey } from "../types";
 import type { AuthUser } from "../api";
+import { SETTINGS_SECTIONS } from "../pages/Settings";
 
 interface TopBarProps {
   /** 当前激活页面（顶部导航高亮） */
@@ -38,6 +39,8 @@ interface TopBarProps {
   appVersion?: string;
   /** 被隐藏的一级页面 key 列表（v1.51.4，设置中心-页面设置 控制）；顶栏不渲染这些页签 */
   hiddenPages?: PageKey[];
+  /** v1.65.12：悬停「设置中心」弹出分区菜单，点击直接进设置页对应分区（App 提供） */
+  onOpenSettingsSection?: (sectionKey: string) => void;
 }
 
 /** 顶部导航项（v1.47.0 自 Sidebar 迁入） */
@@ -57,7 +60,7 @@ export function TopBar({
   activePage, onRefresh, refreshing = false, onNavigate,
   unreadCount = 0, actions, user, onLogout, stats,
   engineName, engineStatus, dockerVersion, updateAvailable = false, appVersion = "",
-  hiddenPages = [],
+  hiddenPages = [], onOpenSettingsSection,
 }: TopBarProps) {
   // 引擎状态（原侧边栏左下角迁入左上角，精简为状态点 + 悬浮 title）
   const isConnected = engineStatus === "connected";
@@ -67,6 +70,16 @@ export function TopBar({
     + ` · 引擎${statusText}`
     + (dockerVersion ? ` · Docker ${dockerVersion}` : "")
     + (appVersion ? ` · 程序 v${appVersion}` : "");
+
+  // v1.65.12：「设置中心」悬停分区菜单——nav 是 overflow-x-auto 滚动容器，absolute 面板会被裁剪，
+  // 故用 fixed 定位（坐标取按钮 getBoundingClientRect）；面板是 wrapper 的 DOM 后代，
+  // 指针移入面板不会触发 wrapper 的 mouseleave，菜单不收起
+  const settingsWrapRef = useRef<HTMLDivElement>(null);
+  const [settingsMenuPos, setSettingsMenuPos] = useState<{ x: number; y: number } | null>(null);
+  const openSettingsMenu = () => {
+    const r = settingsWrapRef.current?.getBoundingClientRect();
+    if (r) setSettingsMenuPos({ x: r.left, y: r.bottom });
+  };
 
   /** 导航项角标文案（title 用完整信息，角标用短数字） */
   const badgeFor = (key: PageKey): { text: string; cls: string; title: string } | null => {
@@ -121,7 +134,7 @@ export function TopBar({
           .filter((item) => item.key === "settings" || !hiddenPages.includes(item.key))
           .map((item) => {
           const badge = badgeFor(item.key);
-          return (
+          const button = (
             <button
               key={item.key}
               onClick={() => onNavigate?.(item.key)}
@@ -141,6 +154,38 @@ export function TopBar({
               )}
             </button>
           );
+          // v1.65.12：设置中心项包一层悬停区，弹出分区菜单（同设置页标题栏交互）
+          if (item.key === "settings" && onOpenSettingsSection) {
+            return (
+              <div
+                key={item.key}
+                ref={settingsWrapRef}
+                className="relative flex-shrink-0"
+                onMouseEnter={openSettingsMenu}
+                onMouseLeave={() => setSettingsMenuPos(null)}
+              >
+                {button}
+                {settingsMenuPos && (
+                  <div
+                    className="fixed z-50 min-w-[180px] rounded-xl border border-slate-200 bg-white shadow-lg py-1.5"
+                    style={{ left: settingsMenuPos.x, top: settingsMenuPos.y }}
+                  >
+                    {SETTINGS_SECTIONS.map((s) => (
+                      <button
+                        key={s.key}
+                        onClick={() => { setSettingsMenuPos(null); onOpenSettingsSection(s.key); }}
+                        className="w-full flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50 transition-colors"
+                      >
+                        {s.icon}
+                        {s.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          }
+          return button;
         })}
       </nav>
 
