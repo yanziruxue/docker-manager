@@ -1779,11 +1779,24 @@ export async function getStacks(engine: DockerEngine): Promise<any[]> {
     else if (running === 0) status = "stopped";
     else status = "partial";
 
-    // 找最早的创建时间作为 uptime 基准
-    const createdTimes = projectContainers
-      .filter((c) => c.State === "running")
-      .map((c) => (c.Created || 0) * 1000);
-    const oldestStart = createdTimes.length > 0 ? Math.min(...createdTimes) : 0;
+    // v1.65.15：uptime 基准从「最早创建时间 Created」改为「最早本次启动时间 StartedAt」——
+    // Created 在电脑/容器重启后不变，导致堆栈运行时长持续累加不重置；
+    // StartedAt 需逐容器 inspect（listContainers 不返回），对 running 容器并行取（3s 超时兜底 Created）
+    const runningList = projectContainers.filter((c) => c.State === "running");
+    const startedTimes = await Promise.all(
+      runningList.map(async (c) => {
+        try {
+          const inspect = await withTimeout(docker.getContainer(c.Id).inspect(), 3000);
+          const t = inspect?.State?.StartedAt ? Date.parse(inspect.State.StartedAt) : 0;
+          if (t > 0) return t;
+        } catch {
+          /* inspect 失败兜底 Created */
+        }
+        return (c.Created || 0) * 1000;
+      })
+    );
+    const validStarts = startedTimes.filter((t) => t > 0);
+    const oldestStart = validStarts.length > 0 ? Math.min(...validStarts) : 0;
 
     // 读取 compose 文件内容（支持远程 SSH 引擎）
     const composeContent = readStackFile(engine, composeFile);

@@ -471,7 +471,8 @@ ok("★ v1.53.1 跳转链路零残留（onGoToSettings / goToIconDirSettings 全
   !appSrc.includes('setSettingsFocusSection("modal")') &&
   !appSrc.includes("onGoToSettings") &&
   !stacksSrc.includes("onGoToSettings") &&
-  settingsSrc.includes("initialSection || \"docker\""));
+  // v1.65.14：默认分区改为 SETTINGS_SECTIONS[0].key（原锚 initialSection || "docker" 随实现同改）
+  settingsSrc.includes("useState(initialSection || SETTINGS_SECTIONS[0].key)"));
 ok("★ 堆栈编辑弹窗 LABELS / SETTINGS 图标增加「下载」入口，名称按上下文预填",
   stacksSrc.includes("NavIconDownloadModal") &&
   stacksSrc.includes('setIconDownloadTarget({ kind: "label", index: i })') &&

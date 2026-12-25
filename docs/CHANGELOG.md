@@ -18,6 +18,19 @@
 
 ---
 
+## v1.65.15 — 2026-12-25（main 分支）
+
+**修复：堆栈「运行时长」电脑重启后不重置（v1.65.15）**
+
+- 根因：`getStacks` 的堆栈 uptime 基准用容器**创建时间** `Created`——容器/宿主机重启后 Docker 拉起容器，`Created` 不变 → 运行时长持续累加不重置（容器管理页用 Docker 自身 `Status` "Up X" 字符串，重启后自动重置，无此问题）。
+- 修复：基准改为「最早本次启动时间」——对 running 容器并行 `inspect` 取 `State.StartedAt`（`listContainers` 不返回该字段；3s 超时 / inspect 失败兜底 `Created`），空结果保护（`Math.min(...[])` → 0）。
+- 门禁：`check-nav.mjs:476` 跳转链路断言误锚 `initialSection || "docker"` 字面量，随 v1.65.14 实现同步改锚（`SETTINGS_SECTIONS[0].key`）→ 304 ok；check-stack-create 43 PASS；全量 30 组 EXIT=0。
+
+**下一步**
+- 无。
+
+---
+
 ## v1.65.14 — 2026-12-25（main 分支）
 
 **点击「设置中心」默认显示第一子页（v1.65.14）**
