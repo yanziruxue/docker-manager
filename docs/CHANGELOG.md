@@ -18,6 +18,26 @@
 
 ---
 
+## v1.65.11 — 2026-12-25（main 分支）
+
+**堆栈页容器详情就地打开（不跳页）＋ 设置中心标题栏悬停分区菜单**
+
+**已完成**
+- 堆栈页容器子表「状态」格 / 右键菜单「详情」不再跳转容器管理页，改为**就地弹出容器详情**：
+  - `src/pages/Containers.tsx`：`ContainerDetailModal` 加 `export`（组件本体零改动）；
+  - `src/App.tsx`：新增 `stackContainerDetail` 状态，Stacks 的 `onOpenContainerDetail` 接线改为置状态（不再 `handleNavigate("containers")`）；App 根部就地渲染 `<ContainerDetailModal>`（engineId / onRefresh / containerDetailStyle 设置 / defaultShell 从堆栈 LABELS 查找 / WebUI 内外网 zone 与容器页同口径 `loadWebuiZoneMode` + `getNetworkZoneApi`）；详情内「删除」按钮接 App 级 `ConfirmDialog` + `removeContainerApi` + `addOpLog`（与容器页 handleDelete 同实现）；`focusContainerName` 跨页机制保留不删；
+  - `src/pages/Stacks.tsx`：零改动（回调签名不变）。
+- 设置中心内容区顶部新增「设置中心 ▾」标题栏（参考 FlatNas 交互）：鼠标悬停弹出全部分区下拉菜单（13 项：用户/列显隐/引擎配置/标签管理/编辑堆栈/页面设置/图像管理/镜像更新/备份管理/通知/日志/硬件信息/系统更新），点击直接切换分区；当前分区高亮，「系统更新」有更新时保留红点角标。纯 CSS `group-hover` 无 JS 状态，面板属于 group 内部悬停菜单本身不收起。
+- 验证：双端 tsc 0 错；check-notify-wiring **35 PASS**；全量门禁 test:gates **EXIT=0**（check-nav 304 ok / check-nav-flatnas 27 PASS 等 30 组全绿）。用户选择跳过 CDP 真机验证，UI 效果由安装后自行确认。
+
+**未完成 / 已知限制**
+- 堆栈页详情为 App 层只读 zone（无容器页的三态切换按钮）；仪表盘堆栈磁贴的容器子表状态格本就不可点，不在本次范围。
+
+**下一步**
+- 无。
+
+---
+
 ## v1.65.10 — 2026-12-24（main 分支）
 
 **单镜像「检查更新」通知文案修正**

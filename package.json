@@ -1,6 +1,6 @@
 {
   "name": "docker-stack-manager",
-  "version": "1.65.10",
+  "version": "1.65.11",
   "type": "module",
   "scripts": {
     "dev": "vite",

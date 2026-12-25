@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, useCallback, useMemo } from "react"
 import { TopBar } from "./components/TopBar";
 import { Dashboard } from "./pages/Dashboard";
 import { NavPage } from "./pages/NavPage";
-import { Containers } from "./pages/Containers";
+import { Containers, ContainerDetailModal } from "./pages/Containers";
 import { Stacks } from "./pages/Stacks";
 import { Images } from "./pages/Images";
 import { Volumes } from "./pages/Volumes";
@@ -36,8 +36,13 @@ import {
   ApiError,
   checkImageUpdatesApi,
   getImageUpdateStatusApi,
+  removeContainerApi,
+  getNetworkZoneApi,
   type AuthUser,
 } from "./api";
+import { addOpLog } from "./opLog";
+import { ConfirmDialog } from "./components/Modal";
+import { loadWebuiZoneMode, type WebuiZoneMode, type WebuiZone } from "./webui-url";
 import { waitForRestartAndReload } from "./lib/restart-wait";
 import { SetupWizard } from "./components/auth/SetupWizard";
 import { LoginPage } from "./components/auth/LoginPage";
@@ -667,6 +672,36 @@ export default function App() {
     setPage(target as PageKey);
   };
 
+  // v1.65.11：堆栈页容器子表「状态」格 / 右键「详情」就地打开容器详情弹窗（不再跳转容器管理页）
+  const [stackContainerDetail, setStackContainerDetail] = useState<{ name: string; tab: "info" | "logs" | "stats" | "terminal" | "file" } | null>(null);
+  /** v1.65.11：堆栈页详情弹窗内「删除」按钮的确认弹窗（存容器 id） */
+  const [stackDetailDeleteId, setStackDetailDeleteId] = useState<string | null>(null);
+  // WebUI 内外网分区（与容器管理页同口径；App 层只读，不提供三态切换按钮）
+  const [stackDetailZoneMode] = useState<WebuiZoneMode>(() => loadWebuiZoneMode(localStorage));
+  const [stackDetailZone, setStackDetailZone] = useState<WebuiZone>("intranet");
+  useEffect(() => {
+    let alive = true;
+    getNetworkZoneApi()
+      .then((d) => {
+        if (alive && d && (d.zone === "intranet" || d.zone === "internet")) setStackDetailZone(d.zone);
+      })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, []);
+
+  // 堆栈页详情弹窗的删除动作（与容器管理页 handleDelete 同实现：操作日志 + 刷新）
+  const handleStackDetailDelete = async (containerId: string) => {
+    if (!activeEngineId) return;
+    const target = containers.find((c) => c.id === containerId)?.name || containerId;
+    try {
+      await removeContainerApi(activeEngineId, containerId);
+      addOpLog({ action: "删除容器", target, status: "success", engineId: activeEngineId });
+      loadEngineData(activeEngineId);
+    } catch (e: any) {
+      addOpLog({ action: "删除容器", target, status: "failed", detail: e?.message || "删除失败", engineId: activeEngineId });
+    }
+  };
+
   // v1.53.1：图标库目录固定 <data>/图标，「前往图标库目录设置」跳转链路整体移除；
   // settingsFocusSection 机制保留（initialSection 为 Settings 通用定位入口）
   const [settingsFocusSection] = useState("");
@@ -1125,7 +1160,7 @@ export default function App() {
               composeTemplates={settings?.compose?.templates ?? []}
               autoDetectWebui={settings?.compose?.autoDetectWebui ?? true}
               defaultVisibleColumns={settings?.columnVisibility?.stackList}
-              onOpenContainerDetail={(name, tab) => handleNavigate("containers", { focusContainerName: name, focusContainerTab: tab })}
+              onOpenContainerDetail={(name, tab) => setStackContainerDetail({ name, tab: tab ?? "info" })}
               lockTableHeader={settings?.modal?.lockTableHeader !== false}
             />
           )}
@@ -1205,6 +1240,36 @@ export default function App() {
             />
           )}
         </main>
+        {/* v1.65.11：堆栈页容器子表「状态」格/右键「详情」就地打开的容器详情弹窗（不跳转容器管理页） */}
+        {stackContainerDetail && (() => {
+          const target = containers.find((c) => c.name === stackContainerDetail.name);
+          if (!target) return null;
+          const defaultShell = stacks?.find((s) => s.id === target.stackId)?.webuiLabels?.find((l) => l.serviceName === target.name)?.defaultShell;
+          return (
+            <ContainerDetailModal
+              container={target}
+              tab={stackContainerDetail.tab}
+              onTabChange={(t) => setStackContainerDetail((s) => (s ? { ...s, tab: t } : s))}
+              onClose={() => setStackContainerDetail(null)}
+              engineId={activeEngineId}
+              onRefresh={() => activeEngineId && loadEngineData(activeEngineId)}
+              onRequestDelete={(id) => setStackDetailDeleteId(id)}
+              presentation={settings?.modal?.containerDetailStyle ?? "drawer"}
+              defaultShell={defaultShell}
+              webuiZoneMode={stackDetailZoneMode}
+              webuiZone={stackDetailZone}
+            />
+          );
+        })()}
+        <ConfirmDialog
+          open={!!stackDetailDeleteId}
+          onClose={() => setStackDetailDeleteId(null)}
+          onConfirm={() => { if (stackDetailDeleteId) { handleStackDetailDelete(stackDetailDeleteId); setStackDetailDeleteId(null); } }}
+          title="删除容器"
+          message="确定要删除此容器吗？此操作不可撤销，容器的数据卷不会被删除。"
+          confirmText="删除"
+          danger
+        />
       </div>
     </div>
   );

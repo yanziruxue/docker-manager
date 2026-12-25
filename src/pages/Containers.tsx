@@ -871,7 +871,8 @@ function fmtMB(mb: number): string {
 /** 卡片里的小曲线通用参数：高度 + 半透明网格 */
 const CARD_CHART_HEIGHT = 104;
 
-function ContainerDetailModal({
+// v1.65.11：导出供 App 层复用（堆栈页容器子表「状态」格/右键「详情」就地打开详情，不跳转容器管理页）
+export function ContainerDetailModal({
   container,
   tab,
   onTabChange,
