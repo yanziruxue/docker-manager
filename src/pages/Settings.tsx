@@ -1078,7 +1078,7 @@ function ReleaseNotesView({ notes }: { notes: string }) {
 }
 
 export function Settings({ settings, activeEngineId, engines, onActiveEngineChange, onEnginesChange, onSaveSettings, updateInfo, onUpdateInfoChange, currentUser, initialSection }: SettingsProps) {
-  const [activeSection, setActiveSection] = useState(initialSection || "docker");
+  const [activeSection, setActiveSection] = useState(initialSection || SETTINGS_SECTIONS[0].key);
   // v1.65.12：顶栏「设置中心」悬停菜单在设置页内二次跳转（页面不重挂）时同步分区；
   // initialSection 非空才生效，App 端每次点击先清空再设置以支持同名分区重复跳转
   useEffect(() => {

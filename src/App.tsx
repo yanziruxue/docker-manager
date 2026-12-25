@@ -7,7 +7,7 @@ import { Stacks } from "./pages/Stacks";
 import { Images } from "./pages/Images";
 import { Volumes } from "./pages/Volumes";
 import { NetworkManager } from "./pages/NetworkManager";
-import { Settings } from "./pages/Settings";
+import { Settings, SETTINGS_SECTIONS } from "./pages/Settings";
 import { Notifications } from "./pages/Notifications";
 import {
   fetchEngines,
@@ -669,6 +669,11 @@ export default function App() {
   const handleNavigate = (target: string, opts?: { focusContainerName?: string; focusContainerTab?: "info" | "logs" | "terminal" }) => {
     setFocusContainerName(opts?.focusContainerName ?? "");
     setFocusContainerTab(opts?.focusContainerTab ?? "");
+    // v1.65.14：点击「设置中心」默认回到第一子页（先清后设，已停在设置页且值未变时也能复位）
+    if (target === "settings") {
+      setSettingsFocusSection("");
+      setTimeout(() => setSettingsFocusSection(SETTINGS_SECTIONS[0].key), 0);
+    }
     setPage(target as PageKey);
   };
 

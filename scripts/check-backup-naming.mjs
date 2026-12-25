@@ -219,7 +219,7 @@ check("key 集合未变（排序不等于改 key）", actualKeys.slice().sort(),
 const missingBranch = EXPECTED_KEYS.filter((k) => !settingsTsx.includes(`activeSection === "${k}" && (`));
 check("每个分区都有对应 JSX 分支（无空白页）", missingBranch, []);
 // 默认落地分区仍存在（v1.52.15 起支持 initialSection 跳转定位，未传时仍回落 docker）
-ok("默认 activeSection = docker 仍有效", /useState\(initialSection \|\| "docker"\)/.test(settingsTsx));
+ok("默认 activeSection = 第一子页（SETTINGS_SECTIONS[0]）", /useState\(initialSection \|\| SETTINGS_SECTIONS\[0\]\.key\)/.test(settingsTsx));
 
 console.log(`\n结果: PASS=${pass} FAIL=${fail}`);
 process.exit(fail === 0 ? 0 : 1);
