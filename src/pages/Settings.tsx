@@ -53,8 +53,6 @@ import {
   Eye,
   Smartphone,
   Image as ImageIcon,
-  Settings as SettingsIcon,
-  ChevronDown,
 } from "lucide-react";
 import type { SystemSettings, DockerEngine, UpdateInfo, UpdateState, ResourceTag, ComposeTemplate, AppInfo, LogListResult, LogTailResult, NetInterfaceOption, NotifyRuntimeStatus, PageKey } from "../types";
 // 值导入（不是 type）：密钥「清除」哨兵值
@@ -2404,32 +2402,6 @@ export function Settings({ settings, activeEngineId, engines, onActiveEngineChan
 
       {/* Settings Content */}
       <div className="flex-1 flex flex-col min-w-0 min-h-0">
-        {/* v1.65.11 标题栏：鼠标悬停弹出分区菜单，点击直接跳转（参考 FlatNas「设置中心 ▾」交互） */}
-        <div className="relative group flex items-center gap-2 px-6 py-3 border-b border-slate-200 bg-white flex-shrink-0 cursor-pointer">
-          <SettingsIcon size={16} className="text-slate-500" />
-          <span className="text-sm font-semibold text-slate-700">设置中心</span>
-          <ChevronDown size={14} className="text-slate-400 transition-transform duration-150 group-hover:rotate-180" />
-          {/* 悬停下拉：纯 CSS group-hover 无 JS 状态；面板属于 group 内部，悬停菜单本身不会收起 */}
-          <div className="absolute left-4 top-full z-30 min-w-[180px] rounded-xl border border-slate-200 bg-white shadow-lg py-1.5 opacity-0 pointer-events-none translate-y-1 transition-all duration-150 group-hover:opacity-100 group-hover:pointer-events-auto group-hover:translate-y-0">
-            {sections.map((section) => (
-              <button
-                key={section.key}
-                onClick={() => setActiveSection(section.key)}
-                className={`w-full flex items-center gap-2.5 px-4 py-2 text-xs font-medium transition-colors ${
-                  activeSection === section.key ? "bg-blue-50 text-blue-600" : "text-slate-600 hover:bg-slate-50"
-                }`}
-              >
-                {section.icon}
-                {section.label}
-                {section.key === "update" && updateInfo?.hasUpdate && (
-                  <span className="ml-auto text-[10px] min-w-[16px] h-4 px-1 flex items-center justify-center rounded-full bg-red-500 text-white font-semibold leading-none">
-                    1
-                  </span>
-                )}
-              </button>
-            ))}
-          </div>
-        </div>
         <div className="flex-1 min-h-0 overflow-y-auto p-6">
           {activeSection === "docker" && (
           <div className="max-w-3xl space-y-5">
@@ -4175,15 +4147,6 @@ docker-compose version</code>
           <div className="max-w-3xl space-y-5">
             <div>
               <h2 className="text-lg font-semibold text-slate-800 mb-1">列显隐</h2>
-              <p className="text-sm text-slate-500">
-                集中设置各列表的显示列。固定列始终显示、不可隐藏；其余列可自由勾选。
-                全部取消勾选时仅保留固定列。修改后点击页面底部「保存设置」生效，各页面会在重新进入时回落。
-                镜像 / 数据卷 / 网络三页的操作已改为右键菜单（无操作列）。
-                镜像管理卡片内另有「仓库名隐藏 registry 地址」开关：勾选后 <span className="font-mono">docker.1panel.live/gitea/gitea</span> 显示为 <span className="font-mono">gitea/gitea</span>。
-                「仓库名」为镜像主标识列，常驻显示、不可隐藏；可调的只是列内 registry 地址显不显示。
-                镜像管理页工具栏「列」下拉内也有同名控制项「仓库 registry 地址」（勾选显示完整地址，会话级切换，不写本设置）。
-                镜像管理「SHA-256」列默认不显示（未保存过列设置时），需要时在本卡片或镜像页「列」下拉手动勾选即可。
-              </p>
             </div>
 
             {COLVIS_PAGES.map((page) => {

@@ -107,8 +107,7 @@ ok("★ 镜像管理卡片有隐藏开关（page.key === \"images\"）", /page\.
 ok("★ checked 读 data.imagesDisplay?.hideRegistryPrefix ?? true", /checked=\{data\.imagesDisplay\?\.hideRegistryPrefix \?\? true\}/.test(settings));
 ok("★ onChange 写 update(\"imagesDisplay\", \"hideRegistryPrefix\", …)", /update\("imagesDisplay", "hideRegistryPrefix", e\.target\.checked\)/.test(settings));
 ok("开关文案「仓库名隐藏 registry 地址」", /仓库名隐藏 registry 地址/.test(settings));
-ok("说明含用户指定示例 docker.1panel.live/gitea/gitea ⇒ gitea/gitea", /docker\.1panel\.live\/gitea\/gitea<\/span> 显示为 <span className="font-mono">gitea\/gitea/.test(settings));
-ok("列显隐分区总说明提及该开关", /镜像管理卡片内另有「仓库名隐藏 registry 地址」开关/.test(settings));
+// v1.65.13：用户要求移除列显隐分区整段说明文字——原「总说明提及开关 / 示例 markup / 仓库名常驻 / 「列」下拉同名项」四条断言随实现同删；卡片开关本体与行为断言保留
 
 /* ---------- ⑥ 服务端默认值 + 合并 ---------- */
 console.log("\n── ⑥ 服务端设置 ──");
@@ -128,7 +127,6 @@ const allColsBlock = images.match(/const allColumns: \{ key: ColumnKey; label: s
 ok("★ 镜像页「列」下拉不含「仓库名」项", !!allColsBlock && !allColsBlock[0].includes("repository"));
 ok("★ 初始 visibleColumns 强制包含 repository（旧设置藏过的自动恢复）", /defaultSet\.add\("repository"\);/.test(images));
 ok("仓库名列头/单元格渲染条件保留", /visibleColumns\.has\("repository"\) && <SortableTh/.test(images) && /visibleColumns\.has\("repository"\) && \(/.test(images));
-ok("列显隐分区说明注明仓库名列常驻", /「仓库名」为镜像主标识列，常驻显示/.test(settings));
 
 /* ---------- ⑨ 「仓库 registry 地址」进列下拉（v1.42.18） ---------- */
 console.log("\n── ⑨ 列下拉「仓库 registry 地址」项（v1.42.18） ──");
@@ -137,7 +135,6 @@ ok("★ 该项勾选态 = 显示完整地址（checked={!hideRepoRegistry}）", 
 ok("★ onChange 切换会话级状态 setHideRepoRegistry", /onChange=\{\(\) => setHideRepoRegistry\(\(v\) => !v\)\}/.test(images));
 ok("★ 该项悬停 title 说明两种形态", /勾选显示完整仓库地址（如 docker\.1panel\.live\/gitea\/gitea）；不勾选隐藏 registry 地址前缀（如 gitea\/gitea）/.test(images));
 ok("★ 该项不在 allColumns 数组内（非列显隐项）", !!allColsBlock && !allColsBlock[0].includes("仓库 registry 地址"));
-ok("设置页说明指向页内「列」下拉同名控制项", /镜像管理页工具栏「列」下拉内也有同名控制项「仓库 registry 地址」/.test(settings));
 
 /* ---------- ⑩ SHA-256 列默认不显示（v1.42.19） ---------- */
 console.log("\n── ⑩ SHA-256 列默认不显示（v1.42.19） ──");
@@ -146,7 +143,7 @@ ok("★ stored 分支保留（已保存过列选择的用户尊重其勾选）",
 ok("★ allColumns 仍含 sha256 项（列可手动勾选，未被移除）", !!allColsBlock && /key: "sha256"/.test(allColsBlock[0]));
 ok("★ SHA-256 列头渲染条件保留", /visibleColumns\.has\("sha256"\) && <SortableTh/.test(images));
 ok("★ 设置页列显隐 images 无 stored 时默认不含 sha256", /const defaultKeys = page\.key === "images" \? allKeys\.filter\(k => k !== "sha256"\) : allKeys;/.test(settings) && /const visibleSet = stored && stored\.length > 0 \? new Set\(stored\) : new Set\(defaultKeys\);/.test(settings));
-ok("设置页说明注明 SHA-256 默认不显示", /镜像管理「SHA-256」列默认不显示/.test(settings));
+// v1.65.13：用户要求移除列显隐卡片整段说明文字（含 SHA-256 默认不显示注释），断言随实现同删；行为不变，卡片默认勾选逻辑仍由上一条断言保障
 
 /* ---------- ⑪ 「library/ 前缀」显隐（v1.50.3） ---------- */
 console.log("\n── ⑪ 「library/ 前缀」显隐（v1.50.3） ──");

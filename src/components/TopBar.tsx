@@ -147,6 +147,13 @@ export function TopBar({
             >
               {item.icon}
               <span className="hidden xl:inline">{item.label}</span>
+              {/* v1.65.13：设置中心项加小下拉箭头，悬停菜单展开时旋转 180° */}
+              {item.key === "settings" && (
+                <ChevronDown
+                  size={12}
+                  className={`transition-transform duration-150 ${settingsMenuPos ? "rotate-180" : "opacity-60"}`}
+                />
+              )}
               {badge && (
                 <span className={`absolute -top-1 -right-1 min-w-[16px] h-4 px-1 flex items-center justify-center rounded-full text-[9px] font-semibold leading-none ${badge.cls}`}>
                   {badge.text}
@@ -154,7 +161,7 @@ export function TopBar({
               )}
             </button>
           );
-          // v1.65.12：设置中心项包一层悬停区，弹出分区菜单（同设置页标题栏交互）
+          // v1.65.12：设置中心项包一层悬停区，弹出分区菜单（v1.65.13 起为唯一悬停菜单入口，页内标题栏已移除）
           if (item.key === "settings" && onOpenSettingsSection) {
             return (
               <div
